@@ -37,6 +37,20 @@
             lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
           }
           document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+          /* 壁纸开关也要首屏前生效：否则选了壁纸的设备侧栏会先实色后透明闪一下。
+             键名与 web/src/lib/wallpaper.ts 保持一致。 */
+          var wallpaperRaw = localStorage.getItem('tada.wallpaper');
+          if (wallpaperRaw) {
+            var wallpaper = JSON.parse(wallpaperRaw);
+            if (
+              wallpaper &&
+              typeof wallpaper.id === 'string' &&
+              wallpaper.id !== 'none' &&
+              wallpaper.id !== ''
+            ) {
+              root.setAttribute('data-wallpaper', 'on');
+            }
+          }
         } catch (error) {
           /* localStorage 不可用时退回经典日间与浏览器语言 */
         }

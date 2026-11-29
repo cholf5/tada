@@ -2294,6 +2294,177 @@ button.detail-option {
 }
 
 /* ------------------------------------------------------------------ *
+ * 壁纸：背景层 + 开启壁纸（data-wallpaper="on"）时的半透明界面层
+ *
+ * 层次：body 画 --bg 打底 → .wallpaper-layer（fixed z-index 0，按可见度
+ * 调 opacity）→ .app（开启壁纸时透明并浮到 z-index 1）。侧栏 / 顶栏 /
+ * 详情面板的实色面换成 color-mix 半透明 + backdrop-filter 磨砂；浏览器
+ * 不支持 color-mix / backdrop-filter 时这些声明整条失效，自动回退实色，
+ * 不影响可用性。选中「无」时不渲染壁纸层，一切回到缺省样式。
+ * ------------------------------------------------------------------ */
+
+.wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity var(--transition);
+}
+
+.wallpaper-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wallpaper-image {
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+:root[data-wallpaper='on'] .app {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+
+:root[data-wallpaper='on'] .topbar {
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-wallpaper='on'] .sidebar {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-wallpaper='on'] .detail-pane {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+/* 设置页：壁纸网格与滑杆 */
+
+.wallpaper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.wallpaper-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.wallpaper-tile:hover {
+  border-color: var(--accent);
+}
+
+.wallpaper-tile.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.wallpaper-tile-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  border-radius: calc(var(--radius-sm) - 4px);
+  object-fit: cover;
+}
+
+.wallpaper-tile-none {
+  background: var(--surface-muted);
+}
+
+.wallpaper-tile-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
+.wallpaper-tile-name {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.wallpaper-tile.is-active .wallpaper-tile-name {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.wallpaper-remove {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wallpaper-remove:hover {
+  text-decoration: underline;
+}
+
+.wallpaper-file {
+  display: none;
+}
+
+.wallpaper-error {
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.wallpaper-slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wallpaper-slider input[type='range'] {
+  width: 180px;
+  accent-color: var(--accent);
+}
+
+.wallpaper-slider-value {
+  min-width: 40px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .wallpaper-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+  }
+
+  .wallpaper-slider input[type='range'] {
+    width: 140px;
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * 移动端
  * ------------------------------------------------------------------ */
 
@@ -2424,6 +2595,10 @@ button.detail-option {
 }
 
 @media print {
+  /* 打印不输出壁纸 */
+  .wallpaper-layer {
+    display: none !important;
+  }
   body.printing-list .app {
     display: none !important;
   }

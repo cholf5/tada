@@ -25,6 +25,7 @@ import { Sidebar } from './Sidebar';
 import { makeTaskHandlers } from './taskHandlers';
 import { TaskDetailHost } from './TaskDetailHost';
 import { TopBar } from './TopBar';
+import { WallpaperLayer } from './WallpaperLayer';
 
 export function Workspace({
   db,
@@ -398,6 +399,8 @@ export function Workspace({
 
   return (
     <>
+      {/* 壁纸背景层：fixed 在应用内容之下，选中「无」时不渲染 */}
+      <WallpaperLayer db={db} />
       <div className="app">
         <Sidebar
           lists={lists}

@@ -33,7 +33,8 @@ export type IconName =
   | 'folderX'
   | 'clipboardCopy'
   | 'folder'
-  | 'folderPlus';
+  | 'folderPlus'
+  | 'imagePlus';
 
 const ICONS: Record<IconName, ReactNode> = {
   menu: (
@@ -251,6 +252,16 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
       <path d="M12 10v6" />
       <path d="M9 13h6" />
+    </>
+  ),
+  // 自定义壁纸上传：Lucide image-plus
+  imagePlus: (
+    <>
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" />
+      <path d="M16 5h6" />
+      <path d="M19 2v6" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
     </>
   ),
   // 复制为 Markdown：Lucide clipboard-copy，与 copy（纯复制）区分开

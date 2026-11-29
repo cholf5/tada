@@ -138,3 +138,8 @@
 :root[data-style='fluent'] .pair-code-link-row input {
   border-radius: var(--radius-sm);
 }
+
+/* 壁纸开启时任务卡片半透明，让背景透出来（背景层见 styles.css 壁纸分区） */
+:root[data-style='fluent'][data-wallpaper='on'] .task-row {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+}

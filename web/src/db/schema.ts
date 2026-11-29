@@ -123,6 +123,19 @@ export interface QuarantineRow {
   quarantinedAt: number;
 }
 
+/**
+ * 自定义壁纸：单行 blob（id 固定 'custom'），只存本机。
+ *
+ * 刻意不参与同步与备份：壁纸是一台设备的屏幕观感（与主题、语言同待遇），
+ * 进协议就得动冻结的 API（不变量 6），进备份会把 MB 级图片塞进 JSON。
+ */
+export interface WallpaperRow {
+  id: string;
+  mime: string;
+  blob: Blob;
+  updatedAt: string;
+}
+
 export class TadaDb extends Dexie {
   lists!: Table<ListRow, string>;
   groups!: Table<GroupRow, string>;
@@ -130,6 +143,7 @@ export class TadaDb extends Dexie {
   meta!: Table<MetaRow, string>;
   outbox!: Table<OutboxRow, string>;
   quarantine!: Table<QuarantineRow, string>;
+  wallpapers!: Table<WallpaperRow, string>;
 
   constructor(name = 'tada') {
     super(name);
@@ -164,6 +178,16 @@ export class TadaDb extends Dexie {
       meta: 'key',
       outbox: 'key, queuedAt',
       quarantine: 'key, quarantinedAt',
+    });
+    // v5：新增 wallpapers 表（自定义壁纸 blob）。只存本机，不进同步 / 备份
+    this.version(5).stores({
+      lists: 'id, orderKey',
+      groups: 'id, orderKey',
+      tasks: 'id, listId, parentId, done, orderKey',
+      meta: 'key',
+      outbox: 'key, queuedAt',
+      quarantine: 'key, quarantinedAt',
+      wallpapers: 'id',
     });
   }
 }

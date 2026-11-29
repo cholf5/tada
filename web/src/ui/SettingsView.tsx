@@ -29,6 +29,7 @@ import { BrandingCard } from './BrandingCard';
 import { PairCodePanel } from './PairCodePanel';
 import { PairingForm } from './PairingForm';
 import { SyncBadge } from './SyncBadge';
+import { WallpaperCard } from './WallpaperCard';
 
 const THEME_OPTIONS: { value: ThemeMode; labelKey: MessageKey }[] = [
   { value: 'system', labelKey: 'theme.system' },
@@ -394,6 +395,9 @@ export function SettingsView({
                   </div>
                 </div>
               </div>
+
+              {/* 壁纸：内置程序化壁纸 / 自定义上传，只存本机 */}
+              <WallpaperCard db={db} />
 
               <div className="settings-card">
                 <div className="setting-row">
