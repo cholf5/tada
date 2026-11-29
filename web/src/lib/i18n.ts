@@ -42,6 +42,7 @@ const zh = {
   'sidebar.lists': '列表',
   'sidebar.newList': '新建列表',
   'sidebar.newGroup': '新建分组',
+  'sidebar.untitledGroup': '未命名的组',
 
   /* 分组 */
   'group.rename': '重命名分组',
@@ -402,6 +403,7 @@ const en: Record<MessageKey, string> = {
   'sidebar.lists': 'Lists',
   'sidebar.newList': 'New list',
   'sidebar.newGroup': 'New group',
+  'sidebar.untitledGroup': 'Untitled group',
 
   /* 分组 */
   'group.rename': 'Rename group',

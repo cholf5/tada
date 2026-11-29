@@ -201,14 +201,23 @@ button {
   list-style: none;
 }
 
-.new-list {
+/* 底部新建区：一行「新建列表」+ 右侧「新建分组」小按钮；点击后才出现输入框 */
+.new-list-bar {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 2px;
   margin-top: 4px;
+}
+
+.new-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  color: var(--accent);
   transition: background-color var(--transition);
 }
 
@@ -225,10 +234,74 @@ button {
   color: var(--text);
   font-size: 14px;
   outline: none;
+  caret-color: var(--accent);
 }
 
 .new-list input::placeholder {
+  color: var(--accent);
+}
+
+/* 新建分组行：临时插在「新建列表」上方，配色保持中性，与蓝色的新建列表区分 */
+.new-list.new-group {
+  margin-top: 4px;
   color: var(--text-secondary);
+}
+
+.new-list.new-group input {
+  caret-color: var(--text);
+}
+
+.new-list.new-group input::placeholder {
+  color: var(--text-secondary);
+}
+
+/* 平时的「新建列表」按钮：蓝色行动入口 */
+.new-list-btn {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.new-list-btn:hover {
+  background: var(--surface-muted);
+}
+
+.new-list-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 右侧「新建分组」小按钮 */
+.new-group-btn {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.new-group-btn:hover {
+  background: var(--surface-muted);
 }
 
 /* 侧栏分组：组头可折叠、可拖拽，组体接收列表拖入 */

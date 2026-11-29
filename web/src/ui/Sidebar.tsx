@@ -1,5 +1,5 @@
 import { LIMITS } from '@tada/shared';
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -440,6 +440,9 @@ export function Sidebar({
   onPrintList: (id: string) => void;
 }) {
   const { t } = useI18n();
+  // 新建列表 / 新建分组是「点击才出现输入框」的行内编辑：平时只显示按钮
+  const [addingList, setAddingList] = useState(false);
+  const [addingGroup, setAddingGroup] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [newGroupName, setNewGroupName] = useState('');
   const sensors = useSortableSensors();
@@ -509,20 +512,19 @@ export function Sidebar({
     writeCollapsedGroupIds(next);
   };
 
-  const submitList = (event: FormEvent) => {
-    event.preventDefault();
+  // Enter（表单提交）或失焦都算提交；空名字不创建，行直接恢复原状
+  const commitList = () => {
     const name = newListName.trim();
-    if (!name) return;
+    setAddingList(false);
     setNewListName('');
-    onNewList(name);
+    if (name) onNewList(name);
   };
 
-  const submitGroup = (event: FormEvent) => {
-    event.preventDefault();
+  const commitGroup = () => {
     const name = newGroupName.trim();
-    if (!name) return;
+    setAddingGroup(false);
     setNewGroupName('');
-    onNewGroup(name);
+    if (name) onNewGroup(name);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -736,29 +738,80 @@ export function Sidebar({
         ) : null}
       </DndContext>
 
-      <form className="new-list" onSubmit={submitList}>
-        <Icon name="plus" size={16} />
-        <input
-          value={newListName}
-          maxLength={LIMITS.listName}
-          onChange={(event) => setNewListName(event.target.value)}
-          placeholder={t('sidebar.newList')}
-          aria-label={t('sidebar.newList')}
-          autoComplete="off"
-        />
-      </form>
+      {/* 新建分组：点右侧小按钮后，在「新建列表」上方临时插一行输入，失焦即收起 */}
+      {addingGroup ? (
+        <form
+          className="new-list new-group"
+          onSubmit={(event) => {
+            event.preventDefault();
+            commitGroup();
+          }}
+        >
+          <Icon name="group" size={16} />
+          <input
+            value={newGroupName}
+            maxLength={LIMITS.groupName}
+            onChange={(event) => setNewGroupName(event.target.value)}
+            placeholder={t('sidebar.untitledGroup')}
+            aria-label={t('sidebar.newGroup')}
+            autoFocus
+            autoComplete="off"
+            onBlur={commitGroup}
+            onKeyDown={(event) => {
+              // Escape 直接放弃：清空后卸载输入行（卸载不会触发 blur，不会误提交）
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setAddingGroup(false);
+                setNewGroupName('');
+              }
+            }}
+          />
+        </form>
+      ) : null}
 
-      <form className="new-list new-group" onSubmit={submitGroup}>
-        <Icon name="plus" size={16} />
-        <input
-          value={newGroupName}
-          maxLength={LIMITS.groupName}
-          onChange={(event) => setNewGroupName(event.target.value)}
-          placeholder={t('sidebar.newGroup')}
+      <div className="new-list-bar">
+        {addingList ? (
+          <form
+            className="new-list"
+            onSubmit={(event) => {
+              event.preventDefault();
+              commitList();
+            }}
+          >
+            <Icon name="plus" size={16} />
+            <input
+              value={newListName}
+              maxLength={LIMITS.listName}
+              onChange={(event) => setNewListName(event.target.value)}
+              placeholder={t('sidebar.newList')}
+              aria-label={t('sidebar.newList')}
+              autoFocus
+              autoComplete="off"
+              onBlur={commitList}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setAddingList(false);
+                  setNewListName('');
+                }
+              }}
+            />
+          </form>
+        ) : (
+          <button type="button" className="new-list-btn" onClick={() => setAddingList(true)}>
+            <Icon name="plus" size={16} />
+            <span className="new-list-label">{t('sidebar.newList')}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          className="new-group-btn"
           aria-label={t('sidebar.newGroup')}
-          autoComplete="off"
-        />
-      </form>
+          onClick={() => setAddingGroup(true)}
+        >
+          <Icon name="groupPlus" size={16} />
+        </button>
+      </div>
 
       <div className="sidebar-foot">
         <button
