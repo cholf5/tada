@@ -136,6 +136,7 @@ CI（`.github/workflows/ci.yml`）还要跑 `npm audit --omit=dev --audit-level=
 | 主题 | 默认跟随系统；设置里可手动锁定日间 / 夜间，选择只存本机 |
 | 外观风格 | 经典 / Fluent 双风格，独立于明暗轴；Fluent 参照 Microsoft To Do（仅指示性描述）；选择只存本机，不参与同步；新主题 = `web/src/themes/` 下加一个文件 |
 | 语言 | 只做中文 / English；默认跟随浏览器语言，可手动选择，选择只存本机 |
+| 列表分组 | 暂不做：作者在 Microsoft To Do 里用分组「混乱远大于收益」，不为想象中的人群扩大范围；若将来出现真实需求，`List.group: string | null` 轻方案随时可后补，成本不变 |
 
 ## 文档约定
 
@@ -155,9 +156,10 @@ CI（`.github/workflows/ci.yml`）还要跑 `npm audit --omit=dev --audit-level=
 
 v1 已经完成：列表 / 任务 / 子任务 / 今天 / 全部 / 搜索 / 多端同步 / 离线 / PWA / 设置 / 备份导出 / 实例品牌。
 
-当前阶段：**补齐发布物**。
+当前阶段：**v1.1 功能补齐（对照 Microsoft To Do 原型评审的差距，索引见 docs/kanban/roadmap.md），并行补齐发布物**。
 
 - 已完成：Apache-2.0 `LICENSE`、`AGENTS.md`、README、SPEC、CI。
+- 待做：v1.1 功能补齐：计划内视图、星标/重要、标题链接、详情创建时间、任务详情分形态。
 - 待做：截图、部署文档、可选的公开演示（只读，不代表提供托管服务）。
 - 之后未定。明确不打算做：多用户、共享、通知、托管服务。
 
