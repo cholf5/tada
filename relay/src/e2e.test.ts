@@ -254,6 +254,15 @@ describe('HTTP + 真实 SQLite 的同步闭环', () => {
     expect(mintedBody.code).toMatch(/^[0-9A-F]{10}$/);
     expect(mintedBody.expiresAt).toBeTruthy();
 
+    // 请求体被有意忽略：web 端 POST 不带 body。回归断言——未来若有人在
+    // handler 里加 req.json()，无 body 的请求会开始 400，这里会先红
+    const withBody = await http('/api/v1/pairing-codes', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenA}`, 'content-type': 'application/json' },
+      body: '{"unexpected": true}',
+    });
+    expect(withBody.status).toBe(200);
+
     // 新码配出设备 B，B 能 pull 到 A 推的数据
     const tokenB = await pair(mintedBody.code, '设备 B');
     await push(tokenA, [listChange({ hlc: h(1000), name: '清单' })]);

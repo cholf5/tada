@@ -109,6 +109,7 @@ export default {
       if (url.pathname === '/api/v1/pairing-codes' && req.method === 'POST') {
         const device = await authenticate(req, env);
         if (!device) return json({ error: 'unauthorized' }, 401, cors);
+        // 请求体有意忽略：web 端 POST 不带 body（e2e 有回归断言）
         return await handleCreatePairingCode(env, cors);
       }
 
