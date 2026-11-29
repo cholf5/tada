@@ -211,14 +211,18 @@ button {
 
 .new-list {
   display: flex;
-  flex: 1;
-  min-width: 0;
   align-items: center;
   gap: 9px;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   color: var(--accent);
   transition: background-color var(--transition);
+}
+
+/* 只在底栏里横向占满：分组表单是侧栏纵轴的直接子元素，写 flex:1 会竖向撑满 */
+.new-list-bar .new-list {
+  flex: 1;
+  min-width: 0;
 }
 
 .new-list:focus-within,
