@@ -5,6 +5,7 @@ import type { ListRow, TaskRow, TadaDb } from '../db/schema';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
+import { formatCreatedAt } from '../lib/dates';
 import type { AppActions } from '../state/actions';
 import { confirmPendingSubtasks } from './taskHandlers';
 import { Icon } from './icons';
@@ -29,7 +30,7 @@ export function TaskDetail({
   onOpenTask: (id: string) => void;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const titleRef = useRef<HTMLInputElement | null>(null);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
   const subtaskInputRef = useRef<HTMLInputElement | null>(null);
@@ -54,6 +55,9 @@ export function TaskDetail({
     ) ?? null;
 
   const doneCount = subtasks.filter((row) => row.done === 1).length;
+
+  // 创建时间只做展示；格式化失败（异常数据）时为空串，footer 里整行隐藏
+  const createdAtText = formatCreatedAt(task.createdAt, lang);
 
   useEffect(() => {
     titleRef.current?.focus();
@@ -338,6 +342,9 @@ export function TaskDetail({
         )}
 
         <footer className="modal-footer">
+          {createdAtText ? (
+            <span className="footer-created">{t('detail.createdAt', { date: createdAtText })}</span>
+          ) : null}
           <button type="button" className="btn danger" onClick={handleDelete}>
             {t('common.delete')}
           </button>

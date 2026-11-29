@@ -62,6 +62,22 @@ function formatEnDate(year: number, month: number, day: number, withYear: boolea
     : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+/**
+ * 详情面板 footer 的创建时间文案：
+ * 中文 2023年4月6日星期四 / 英文 Thursday, April 6, 2023。
+ * 日期无效（异常数据）返回空串，由调用方隐藏该行。
+ */
+export function formatCreatedAt(iso: string, lang: Lang = getLang()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+  });
+}
+
 export function formatLastSync(iso: string | null, lang: Lang = getLang()): string {
   if (!iso) return translate(lang, 'dates.neverSynced');
   const date = new Date(iso);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDue, formatLastSync, isOverdue, shiftIsoDate } from './dates';
+import { formatCreatedAt, formatDue, formatLastSync, isOverdue, shiftIsoDate } from './dates';
 
 const TODAY = '2026-03-08';
 
@@ -36,5 +36,26 @@ describe('上次同步文案', () => {
     expect(formatLastSync(null, 'zh')).toBe('尚未同步');
     expect(formatLastSync(null, 'en')).toBe('Not synced yet');
     expect(formatLastSync('not-a-date', 'en')).toBe('Not synced yet');
+  });
+});
+
+describe('创建时间文案', () => {
+  // 不带 Z 的 ISO 串按本地时区解析，任何测试环境时区下都是同一天
+  const CREATED_AT = '2023-04-06T12:00:00';
+
+  it('中文：年月日 + 星期', () => {
+    const text = formatCreatedAt(CREATED_AT, 'zh');
+    expect(text).toContain('2023年4月6日');
+    expect(text).toContain('星期四');
+  });
+
+  it('英文：星期 + 月日年', () => {
+    const text = formatCreatedAt(CREATED_AT, 'en');
+    expect(text).toContain('Thursday');
+    expect(text).toContain('April 6, 2023');
+  });
+
+  it('无效日期返回空串', () => {
+    expect(formatCreatedAt('not-a-date', 'zh')).toBe('');
   });
 });
