@@ -121,6 +121,8 @@ export interface TaskMenuContext {
   onCreateList?: () => void;
   onMove?: (listId: string) => void;
   onCopy?: (listId: string) => void;
+  /** 复制任务信息（标题 / 备注 / 子任务清单）为 Markdown 到剪贴板 */
+  onCopyMarkdown?: () => void;
   onDelete?: () => void;
 }
 
@@ -185,32 +187,43 @@ export function buildTaskMenuItems(task: TaskRow, ctx: TaskMenuContext): MenuNod
 
   // 子任务跟随父任务，不单独移动 / 复制（与既有 moveTargets 规则一致）
   const targets = isTop ? ctx.lists.filter((list) => list.id !== task.listId) : [];
-  if (targets.length > 0) {
+  // 「复制为 Markdown」不依赖其他列表存在：只要有回调就进复制区，与复制到列表相邻
+  if (targets.length > 0 || ctx.onCopyMarkdown) {
     items.push({ kind: 'separator' });
-    if (ctx.onMove) {
-      items.push({
-        kind: 'submenu',
-        icon: 'list',
-        label: t('task.moveTo'),
-        items: targets.map((list) => ({
-          kind: 'item',
-          dot: listColor(list.color),
-          label: listDisplayName(list, ctx.t),
-          onSelect: () => ctx.onMove!(list.id),
-        })),
-      });
+    if (targets.length > 0) {
+      if (ctx.onMove) {
+        items.push({
+          kind: 'submenu',
+          icon: 'list',
+          label: t('task.moveTo'),
+          items: targets.map((list) => ({
+            kind: 'item',
+            dot: listColor(list.color),
+            label: listDisplayName(list, ctx.t),
+            onSelect: () => ctx.onMove!(list.id),
+          })),
+        });
+      }
+      if (ctx.onCopy) {
+        items.push({
+          kind: 'submenu',
+          icon: 'copy',
+          label: t('task.copyTo'),
+          items: targets.map((list) => ({
+            kind: 'item',
+            dot: listColor(list.color),
+            label: listDisplayName(list, ctx.t),
+            onSelect: () => ctx.onCopy!(list.id),
+          })),
+        });
+      }
     }
-    if (ctx.onCopy) {
+    if (ctx.onCopyMarkdown) {
       items.push({
-        kind: 'submenu',
-        icon: 'copy',
-        label: t('task.copyTo'),
-        items: targets.map((list) => ({
-          kind: 'item',
-          dot: listColor(list.color),
-          label: listDisplayName(list, ctx.t),
-          onSelect: () => ctx.onCopy!(list.id),
-        })),
+        kind: 'item',
+        icon: 'clipboardCopy',
+        label: t('task.copyMarkdown'),
+        onSelect: ctx.onCopyMarkdown,
       });
     }
   }

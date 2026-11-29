@@ -94,6 +94,7 @@ const taskCtx: TaskMenuContext = {
   onCreateList: () => {},
   onMove: () => {},
   onCopy: () => {},
+  onCopyMarkdown: () => {},
   onDelete: () => {},
 };
 
@@ -116,6 +117,7 @@ describe('buildTaskMenuItems', () => {
       '---',
       '[task.moveTo]',
       '[task.copyTo]',
+      'task.copyMarkdown',
       '---',
       'task.delete',
     ]);
@@ -144,15 +146,39 @@ describe('buildTaskMenuItems', () => {
     expect(received).toBe(false);
   });
 
-  it('子任务行：星标 / 我的一天 / 截止 / 建列表 / 移动 / 复制全部不出现', () => {
+  it('子任务行：星标 / 我的一天 / 截止 / 建列表 / 移动 / 复制到列表不出现，复制为 Markdown 保留', () => {
     const items = buildTaskMenuItems(makeTask({ parentId: 'task-0' }), taskCtx);
-    expect(labels(items)).toEqual(['task.markDone', '---', 'task.delete']);
+    expect(labels(items)).toEqual(['task.markDone', '---', 'task.copyMarkdown', '---', 'task.delete']);
   });
 
   it('回调缺省时对应条目不渲染（CompletedView 场景：没有 onToggleMyDay）', () => {
     const items = buildTaskMenuItems(makeTask(), { ...taskCtx, onToggleMyDay: undefined });
     expect(labels(items)).not.toContain('task.addToMyDay');
     expect(labels(items)).toContain('task.markDone');
+  });
+
+  it('复制为 Markdown：回调缺省不渲染也不留空分隔线；没有其他列表时单独成区', () => {
+    const without = buildTaskMenuItems(makeTask({ parentId: 'task-0' }), {
+      ...taskCtx,
+      onCopyMarkdown: undefined,
+    });
+    expect(labels(without)).toEqual(['task.markDone', '---', 'task.delete']);
+
+    // 只有一个列表：没有移动 / 复制目标，复制为 Markdown 不依赖目标存在
+    const single = buildTaskMenuItems(makeTask(), { ...taskCtx, lists: [makeList()] });
+    expect(labels(single)).toEqual([
+      'task.addToMyDay',
+      'task.star',
+      'task.markDone',
+      '---',
+      'task.dueToday',
+      'task.dueTomorrow',
+      'task.createList',
+      '---',
+      'task.copyMarkdown',
+      '---',
+      'task.delete',
+    ]);
   });
 
   it('移动 / 复制目标排除当前列表', () => {

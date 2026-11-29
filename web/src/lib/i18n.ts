@@ -140,6 +140,7 @@ const zh = {
   'task.dueTomorrow': '明天到期',
   'task.createList': '根据此任务创建新列表',
   'task.copyTo': '将任务复制到…',
+  'task.copyMarkdown': '复制为 Markdown',
 
   'detail.title': '任务详情',
   'detail.dialogLabel': '任务详情',
@@ -472,6 +473,7 @@ const en: Record<MessageKey, string> = {
   'task.dueTomorrow': 'Due tomorrow',
   'task.createList': 'Create list from task',
   'task.copyTo': 'Copy task to…',
+  'task.copyMarkdown': 'Copy as Markdown',
 
   'detail.title': 'Task details',
   'detail.dialogLabel': 'Task details',

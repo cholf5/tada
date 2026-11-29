@@ -30,7 +30,8 @@ export type IconName =
   | 'circle'
   | 'circleCheck'
   | 'listPlus'
-  | 'folderX';
+  | 'folderX'
+  | 'clipboardCopy';
 
 const ICONS: Record<IconName, ReactNode> = {
   menu: (
@@ -236,6 +237,16 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
       <path d="m9.5 10.5 5 5" />
       <path d="m14.5 10.5-5 5" />
+    </>
+  ),
+  // 复制为 Markdown：Lucide clipboard-copy，与 copy（纯复制）区分开
+  clipboardCopy: (
+    <>
+      <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+      <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+      <path d="M16 4h2a2 2 0 0 1 2 2" />
+      <path d="M21 14H11" />
+      <path d="m15 10-4 4 4 4" />
     </>
   ),
 };

@@ -1,7 +1,9 @@
-import type { TaskRow } from '../db/schema';
+import type { TadaDb, TaskRow } from '../db/schema';
 import type { SubtaskSummary } from '../hooks/useSubtaskCounts';
 import type { AppActions } from '../state/actions';
 import { t } from '../lib/i18n';
+import { copyTaskMarkdown } from '../lib/taskMarkdown';
+import { subtasksOf } from '../db/repo';
 
 export interface TaskHandlers {
   onToggle(task: TaskRow): void;
@@ -16,6 +18,8 @@ export interface TaskHandlers {
   onSetDue(task: TaskRow, dueAt: string): void;
   /** 复制任务（含子任务）到另一个列表 */
   onCopy(task: TaskRow, listId: string): void;
+  /** 复制任务信息（标题 / 备注 / 子任务清单）为 Markdown 到剪贴板 */
+  onCopyMarkdown(task: TaskRow): void;
   /** 根据此任务创建新列表：以任务标题命名，创建成功后把任务移进去 */
   onCreateList(task: TaskRow): void;
 }
@@ -47,6 +51,7 @@ export function confirmPendingSubtasks(
 
 export function makeTaskHandlers(
   actions: AppActions,
+  db: TadaDb,
   onOpen: (task: TaskRow) => void,
   getSubtaskSummary?: (taskId: string) => SubtaskSummary | undefined,
 ): TaskHandlers {
@@ -86,6 +91,14 @@ export function makeTaskHandlers(
     },
     onCopy: (task, listId) => {
       void actions.copyTask(task.id, listId);
+    },
+    onCopyMarkdown: (task) => {
+      // 子任务清单点击时才现查（行上没有子任务数据），subtasksOf 已按 orderKey
+      // 排序并滤掉墓碑；写入失败（非安全上下文等）静默返回 false，无 UI 反馈
+      void (async () => {
+        const subtasks = task.parentId === null ? await subtasksOf(db, task.id) : [];
+        await copyTaskMarkdown(task, subtasks);
+      })();
     },
     onCreateList: (task) => {
       // 新列表以任务标题命名；创建成功后把任务移进去（子任务跟随父任务）。

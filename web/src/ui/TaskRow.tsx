@@ -137,6 +137,7 @@ export function TaskRow({
       onCreateList: menuHandlers ? () => menuHandlers.onCreateList(task) : undefined,
       onMove: (listId) => onMove(task, listId),
       onCopy: menuHandlers ? (listId) => menuHandlers.onCopy(task, listId) : undefined,
+      onCopyMarkdown: menuHandlers ? () => menuHandlers.onCopyMarkdown(task) : undefined,
       onDelete: () => onDelete(task),
     }),
   ];

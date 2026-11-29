@@ -8,6 +8,7 @@ import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { formatCreatedAt } from '../lib/dates';
 import { listDisplayName } from '../lib/listName';
+import { copyTaskMarkdown } from '../lib/taskMarkdown';
 import type { AppActions } from '../state/actions';
 import { ContextMenu, useContextMenu } from './ContextMenu';
 import { buildSubtaskMenuItems } from './menuItems';
@@ -53,6 +54,8 @@ export function TaskDetail({
 
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const isSubtask = task.parentId !== null;
+  // 复制为 Markdown 的瞬时反馈：成功后图标短暂切成对勾（与配对面板的 copied 时长一致）
+  const [copied, setCopied] = useState(false);
 
   // 只有顶层任务才有子任务；子任务本身不再嵌套
   const subtasks =
@@ -129,6 +132,17 @@ export function TaskDetail({
     void actions.setTaskDone(task.id, task.done === 0);
   };
 
+  // 详情里的子任务已经 live 加载好，直接传入不再查库；失败（非安全上下文）不给反馈
+  const handleCopyMarkdown = async () => {
+    if (await copyTaskMarkdown(task, subtasks)) setCopied(true);
+  };
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const inMyDay = task.myDayAt === today;
 
   return (
@@ -161,6 +175,14 @@ export function TaskDetail({
               </button>
             </>
           ) : null}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t('task.copyMarkdown')}
+            onClick={() => void handleCopyMarkdown()}
+          >
+            <Icon name={copied ? 'check' : 'clipboardCopy'} size={18} />
+          </button>
           <button
             type="button"
             className="icon-btn"

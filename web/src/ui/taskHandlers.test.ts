@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { TaskRow } from '../db/schema';
+import type { TadaDb, TaskRow } from '../db/schema';
 import type { AppActions } from '../state/actions';
 import { makeTaskHandlers, pendingSubtasks } from './taskHandlers';
 
@@ -22,7 +22,7 @@ describe('行内重命名', () => {
   it('去空白后调用 updateTask；空标题或未改动不写库', () => {
     const updateTask = vi.fn(async () => undefined);
     const actions = { updateTask } as unknown as AppActions;
-    const handlers = makeTaskHandlers(actions, () => undefined);
+    const handlers = makeTaskHandlers(actions, {} as TadaDb, () => undefined);
     const task = { id: 'task-1', title: '旧标题' } as TaskRow;
 
     handlers.onRename(task, '  新标题  ');
@@ -39,7 +39,7 @@ describe('我的一天切换', () => {
   it('目标态由调用方显式传入并透传给 setTaskMyDay；子任务拦截', () => {
     const setTaskMyDay = vi.fn(async () => undefined);
     const actions = { setTaskMyDay } as unknown as AppActions;
-    const handlers = makeTaskHandlers(actions, () => undefined);
+    const handlers = makeTaskHandlers(actions, {} as TadaDb, () => undefined);
 
     // 方向不在 handler 里现场判定：跨午夜后调用方按渲染态取反，避免与菜单文案脱节
     handlers.onToggleMyDay({ id: 'task-1', parentId: null } as TaskRow, true);
@@ -51,5 +51,26 @@ describe('我的一天切换', () => {
     setTaskMyDay.mockClear();
     handlers.onToggleMyDay({ id: 'task-2', parentId: 'task-1' } as TaskRow, true);
     expect(setTaskMyDay).not.toHaveBeenCalled();
+  });
+});
+
+describe('复制为 Markdown', () => {
+  it('拼好文本写入剪贴板（子任务路径不查库）', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const actions = {} as unknown as AppActions;
+    const handlers = makeTaskHandlers(actions, {} as TadaDb, () => undefined);
+
+    handlers.onCopyMarkdown({
+      id: 'task-1',
+      parentId: 'p-1',
+      title: '子任务',
+      notes: null,
+      done: 0,
+    } as TaskRow);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(writeText).toHaveBeenCalledWith('# 子任务');
+    vi.unstubAllGlobals();
   });
 });

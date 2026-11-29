@@ -155,10 +155,11 @@ export function Workspace({
     () =>
       makeTaskHandlers(
         actions,
+        db,
         (task) => setSelectedTaskId(task.id),
         (taskId) => subtaskCounts.get(taskId),
       ),
-    [actions, subtaskCounts],
+    [actions, db, subtaskCounts],
   );
 
   useEffect(() => {
