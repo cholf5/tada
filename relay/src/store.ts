@@ -166,9 +166,10 @@ export async function applyPush(
         db
           .prepare(
             `INSERT INTO tasks (id, list_id, parent_id, title, notes, done, done_at, due_at,
-                                starred, order_key, hlc, seq, deleted, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
-                     (SELECT value FROM sync_seq WHERE id = 1), 0, ?12, ?13)
+                                starred, my_day_at, my_day_order_key,
+                                order_key, hlc, seq, deleted, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
+                     (SELECT value FROM sync_seq WHERE id = 1), 0, ?14, ?15)
              ON CONFLICT(id) DO UPDATE SET
                list_id = excluded.list_id,
                parent_id = excluded.parent_id,
@@ -178,6 +179,8 @@ export async function applyPush(
                done_at = excluded.done_at,
                due_at = excluded.due_at,
                starred = excluded.starred,
+               my_day_at = excluded.my_day_at,
+               my_day_order_key = excluded.my_day_order_key,
                order_key = excluded.order_key,
                hlc = excluded.hlc,
                seq = excluded.seq,
@@ -196,6 +199,8 @@ export async function applyPush(
             d.doneAt ?? null,
             d.dueAt ?? null,
             d.starred ? 1 : 0,
+            d.myDayAt ?? null,
+            d.myDayOrderKey ?? null,
             d.orderKey,
             change.hlc,
             d.createdAt,

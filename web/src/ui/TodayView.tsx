@@ -3,6 +3,7 @@ import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { useToday } from '../hooks/useToday';
 import type { TadaDb, ListRow, TaskRow } from '../db/schema';
+import { listDisplayName } from '../lib/listName';
 import { EmptyState } from './EmptyState';
 import { TaskRow as TaskItem } from './TaskRow';
 import type { TaskHandlers } from './taskHandlers';
@@ -40,7 +41,9 @@ export function TodayView({
       return sortTasksByDue(rows.filter((task) => known.has(task.listId)));
     }, [db, today, lists]) ?? [];
 
-  const names = new Map(lists.map((list) => [list.id, list.name] as const));
+  const names = new Map(
+    lists.map((list) => [list.id, listDisplayName(list, t)] as const),
+  );
   const overdue = tasks.filter((task) => (task.dueAt ?? '') < today);
   const dueToday = tasks.filter((task) => (task.dueAt ?? '') >= today);
 
@@ -126,6 +129,7 @@ function TaskGroup({
             onMove={handlers.onMove}
             onDelete={handlers.onDelete}
             onToggleStar={handlers.onToggleStar}
+            onToggleMyDay={handlers.onToggleMyDay}
           />
         ))}
       </ul>

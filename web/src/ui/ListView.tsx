@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { byOrderKey, tasksInList } from '../db/repo';
-import type { ListRow, TaskRow } from '../db/schema';
+import { TASKS_LIST_ID, type ListRow, type TaskRow } from '../db/schema';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { LIST_COLORS, listColor } from '../lib/colors';
+import { listDisplayName } from '../lib/listName';
 import type { AppActions } from '../state/actions';
 import type { TadaDb } from '../db/schema';
 import { EmptyState } from './EmptyState';
@@ -41,6 +42,8 @@ export function ListView({
   const { t } = useI18n();
   const tasks = useLive(() => tasksInList(db, list.id, false), [db, list.id]) ?? [];
   const doneTasks = useLive(() => tasksInList(db, list.id, true), [db, list.id]) ?? [];
+  // 内置「任务」列表：标题固定、不可改名 / 配色 / 删除（我的一天的新建落点）
+  const isBuiltInTasks = list.id === TASKS_LIST_ID;
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const paletteRef = useRef<HTMLDivElement | null>(null);
@@ -86,71 +89,78 @@ export function ListView({
       <header className="view-header list-header">
         <div className="list-title-wrap">
           <span className="list-dot large" style={{ background: listColor(list.color) }} />
-          <input
-            key={list.name}
-            className="list-title-input"
-            defaultValue={list.name}
-            maxLength={LIMITS.listName}
-            aria-label={t('common.listName')}
-            onBlur={(event) => {
-              const value = event.currentTarget.value.trim();
-              if (!value) {
-                event.currentTarget.value = list.name;
-                return;
-              }
-              if (value !== list.name) void actions.renameList(list.id, value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                event.currentTarget.blur();
-              } else if (event.key === 'Escape') {
-                event.currentTarget.value = list.name;
-                event.currentTarget.blur();
-              }
-            }}
-          />
+          {isBuiltInTasks ? (
+            // 内置列表的名字按界面语言显示，不提供改名输入框
+            <h1 className="view-title list-title-static">{listDisplayName(list, t)}</h1>
+          ) : (
+            <input
+              key={list.name}
+              className="list-title-input"
+              defaultValue={list.name}
+              maxLength={LIMITS.listName}
+              aria-label={t('common.listName')}
+              onBlur={(event) => {
+                const value = event.currentTarget.value.trim();
+                if (!value) {
+                  event.currentTarget.value = list.name;
+                  return;
+                }
+                if (value !== list.name) void actions.renameList(list.id, value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                } else if (event.key === 'Escape') {
+                  event.currentTarget.value = list.name;
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+          )}
           <span className="view-count">{t('all.count', { count: tasks.length })}</span>
         </div>
 
-        <div className="header-actions" ref={paletteRef}>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('list.changeColor')}
-            aria-expanded={paletteOpen}
-            onClick={() => setPaletteOpen((open) => !open)}
-          >
-            <span className="color-swatch" style={{ background: listColor(list.color) }} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('list.delete')}
-            onClick={handleDeleteList}
-          >
-            <Icon name="trash" size={18} />
-          </button>
+        {isBuiltInTasks ? null : (
+          <div className="header-actions" ref={paletteRef}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('list.changeColor')}
+              aria-expanded={paletteOpen}
+              onClick={() => setPaletteOpen((open) => !open)}
+            >
+              <span className="color-swatch" style={{ background: listColor(list.color) }} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('list.delete')}
+              onClick={handleDeleteList}
+            >
+              <Icon name="trash" size={18} />
+            </button>
 
-          {paletteOpen ? (
-            <div className="palette" role="group" aria-label={t('list.colorGroup')}>
-              {LIST_COLORS.map((color) => (
-                <button
-                  key={color.labelKey}
-                  type="button"
-                  className={`palette-swatch${color.value === list.color ? ' is-active' : ''}`}
-                  style={{ background: color.value ?? 'var(--dot-default)' }}
-                  aria-label={t(color.labelKey)}
-                  title={t(color.labelKey)}
-                  onClick={() => {
-                    setPaletteOpen(false);
-                    void actions.setListColor(list.id, color.value);
-                  }}
-                />
-              ))}
-            </div>
-          ) : null}
-        </div>
+            {paletteOpen ? (
+              <div className="palette" role="group" aria-label={t('list.colorGroup')}>
+                {LIST_COLORS.map((color) => (
+                  <button
+                    key={color.labelKey}
+                    type="button"
+                    className={`palette-swatch${color.value === list.color ? ' is-active' : ''}`}
+                    style={{ background: color.value ?? 'var(--dot-default)' }}
+                    aria-label={t(color.labelKey)}
+                    title={t(color.labelKey)}
+                    onClick={() => {
+                      setPaletteOpen(false);
+                      void actions.setListColor(list.id, color.value);
+                    }}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )}
       </header>
 
       <QuickAdd listId={list.id} actions={actions} />

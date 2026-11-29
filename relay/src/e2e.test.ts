@@ -356,6 +356,48 @@ describe('HTTP + 真实 SQLite 的同步闭环', () => {
     expect((plain?.data as { starred?: boolean } | undefined)?.starred).toBe(false);
   });
 
+  it('myDayAt 字段通过 HTTP 往返：带我的一天标记原样、缺省为 null（TC-T01）', async () => {
+    await insertCode(CODE_A);
+    const token = await pair(CODE_A, '我的一天设备');
+
+    const plannedTask = (id: string, hlc: string, planned?: boolean): WireChange => ({
+      entity: 'tasks',
+      id,
+      hlc,
+      deleted: false,
+      data: {
+        listId: LIST_ID,
+        parentId: null,
+        title: '我的一天往返',
+        notes: null,
+        done: false,
+        doneAt: null,
+        dueAt: null,
+        ...(planned ? { myDayAt: '2026-11-29', myDayOrderKey: 'a0' } : {}),
+        orderKey: 'a0',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    });
+
+    expect(
+      (await push(token, [plannedTask(TASK_ID, h(1000), true), plannedTask(TASK2_ID, h(1001))]))
+        .status,
+    ).toBe(200);
+
+    const page = await pull(token, 0);
+    const planned = page.changes.find(
+      (change) => change.entity === 'tasks' && change.id === TASK_ID,
+    );
+    const plain = page.changes.find(
+      (change) => change.entity === 'tasks' && change.id === TASK2_ID,
+    );
+    const plannedData = planned?.data as { myDayAt?: string; myDayOrderKey?: string } | undefined;
+    expect(plannedData?.myDayAt).toBe('2026-11-29');
+    expect(plannedData?.myDayOrderKey).toBe('a0');
+    expect((plain?.data as { myDayAt?: string } | undefined)?.myDayAt).toBeNull();
+  });
+
   it('groups 实体与 lists.groupId 通过 HTTP 往返（TC-G03）', async () => {
     await insertCode(CODE_A);
     const token = await pair(CODE_A, '分组设备');

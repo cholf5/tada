@@ -28,11 +28,13 @@ const zh = {
   'common.unknownList': '未知列表',
 
   /* 侧栏 / 导航 */
+  'nav.myday': '我的一天',
   'nav.today': '今天',
   'nav.planned': '计划内',
   'nav.important': '重要',
   'nav.all': '全部',
   'nav.completed': '已完成',
+  'nav.tasks': '任务',
   'nav.settings': '设置',
   'sidebar.nav': '导航',
   'sidebar.lists': '列表',
@@ -61,6 +63,11 @@ const zh = {
     '本地数据仍然保存在这台设备上。重新加载通常就能恢复；如果反复出现，请重新加载后到设置导出一份备份再反馈。',
 
   /* 视图 */
+  'myday.count': '{count} 个计划',
+  'myday.emptyTitle': '我的一天是空的',
+  'myday.emptyHint': '从其他列表把任务加进来，或直接在下面输入新建。每天都是空白的一天，未完成的任务仍留在原列表。',
+  'myday.dueToday': '今天截止',
+
   'today.count': '{count} 个到期',
   'today.emptyTitle': '今天没有到期的任务',
   'today.emptyHint': '给任务设置截止日期，它就会出现在这里。',
@@ -100,11 +107,10 @@ const zh = {
   'list.emptyTitle': '这个列表还没有任务',
   'list.emptyHint': '在上面的输入框写点什么，回车就能创建。',
 
-  'empty.noListsTitle': '还没有列表',
-  'empty.noListsHint': '列表用来收纳任务，先创建一个吧。',
-
   'quickAdd.aria': '添加任务',
   'quickAdd.placeholder': '添加任务，回车创建',
+  'quickAdd.mydayAria': '添加任务到我的一天',
+  'quickAdd.mydayPlaceholder': '添加任务到我的一天，回车创建',
 
   /* 任务行 / 详情 */
   'task.drag': '拖拽排序',
@@ -112,6 +118,8 @@ const zh = {
   'task.markUndone': '标记为未完成',
   'task.star': '标为重要',
   'task.unstar': '取消重要',
+  'task.addToMyDay': '添加到我的一天',
+  'task.removeFromMyDay': '从我的一天移除',
   'task.titleLabel': '任务标题',
   'task.parentTooltip': '所属父任务：{name}',
   'task.subtaskProgress': '子任务 {done}/{total} 已完成',
@@ -166,6 +174,13 @@ const zh = {
   'settings.languageHint': '「跟随系统」按浏览器语言自动选择；手动选择只影响这台设备。',
   'settings.languageGroup': '界面语言',
   'settings.langSystem': '跟随系统',
+
+  'settings.myday': '我的一天',
+  'myday.autoTodaySetting': '显示「今天截止」的任务',
+  'myday.autoTodayHint':
+    '开启后，截止日期是今天的任务会自动出现在我的一天；不想看到某条就改它的截止日期。选择只影响这台设备。',
+  'myday.autoTodayOn': '开启',
+  'myday.autoTodayOff': '关闭',
 
   'settings.localData': '本地数据',
   'settings.persistenceGranted':
@@ -328,11 +343,13 @@ const en: Record<MessageKey, string> = {
   'common.unknownList': 'Unknown list',
 
   /* 侧栏 / 导航 */
+  'nav.myday': 'My Day',
   'nav.today': 'Today',
   'nav.planned': 'Planned',
   'nav.important': 'Important',
   'nav.all': 'All',
   'nav.completed': 'Completed',
+  'nav.tasks': 'Tasks',
   'nav.settings': 'Settings',
   'sidebar.nav': 'Navigation',
   'sidebar.lists': 'Lists',
@@ -361,6 +378,12 @@ const en: Record<MessageKey, string> = {
     'Your local data is still on this device. Reloading usually fixes it; if it keeps happening, reload, export a backup from Settings, and report it.',
 
   /* 视图 */
+  'myday.count': '{count} planned',
+  'myday.emptyTitle': 'My Day is empty',
+  'myday.emptyHint':
+    'Add tasks from any list, or type below to create one. My Day starts fresh every day; unfinished tasks stay in their lists.',
+  'myday.dueToday': 'Due today',
+
   'today.count': '{count} due',
   'today.emptyTitle': 'Nothing due today',
   'today.emptyHint': 'Give a task a due date and it will show up here.',
@@ -401,11 +424,10 @@ const en: Record<MessageKey, string> = {
   'list.emptyTitle': 'This list is empty',
   'list.emptyHint': 'Type above and press Enter to add a task.',
 
-  'empty.noListsTitle': 'No lists yet',
-  'empty.noListsHint': 'Lists hold your tasks. Create one to get started.',
-
   'quickAdd.aria': 'Add a task',
   'quickAdd.placeholder': 'Add a task, press Enter',
+  'quickAdd.mydayAria': 'Add a task to My Day',
+  'quickAdd.mydayPlaceholder': 'Add to My Day, press Enter',
 
   /* 任务行 / 详情 */
   'task.drag': 'Drag to reorder',
@@ -413,6 +435,8 @@ const en: Record<MessageKey, string> = {
   'task.markUndone': 'Mark as not done',
   'task.star': 'Mark as important',
   'task.unstar': 'Mark as not important',
+  'task.addToMyDay': 'Add to My Day',
+  'task.removeFromMyDay': 'Remove from My Day',
   'task.titleLabel': 'Task title',
   'task.parentTooltip': 'Parent task: {name}',
   'task.subtaskProgress': 'Subtasks {done}/{total} done',
@@ -468,6 +492,13 @@ const en: Record<MessageKey, string> = {
   'settings.language': 'Language',
   'settings.languageHint':
     'System follows the browser language; a manual choice only affects this device.',
+
+  'settings.myday': 'My Day',
+  'myday.autoTodaySetting': 'Show tasks due today',
+  'myday.autoTodayHint':
+    'When on, tasks due today appear in My Day automatically. To hide one, change its due date. This only affects this device.',
+  'myday.autoTodayOn': 'On',
+  'myday.autoTodayOff': 'Off',
   'settings.languageGroup': 'Interface language',
   'settings.langSystem': 'System',
 

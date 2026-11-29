@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { backupFilename, createBackup } from '../db/backup';
 import { clearQuarantine } from '../db/outbox';
 import { getMeta, setMeta, type TadaDb } from '../db/schema';
+import { useAutoToday } from '../hooks/useAutoToday';
 import { useI18n } from '../hooks/useI18n';
 import { useLive } from '../hooks/useLive';
 import { formatLastSync } from '../lib/dates';
+import { setAutoToday } from '../lib/myday';
 import {
   readStoredLangMode,
   setLangMode as applyLangMode,
@@ -75,6 +77,8 @@ export function SettingsView({
   const pending = useLive(() => db.outbox.count(), [db]) ?? 0;
   const quarantined = useLive(() => db.quarantine.count(), [db]) ?? 0;
   const lastSeq = useLive(async () => (await getMeta(db, 'lastSeq')) ?? 0, [db]) ?? 0;
+  // 开关状态来自模块级 store（useAutoToday），切换后我的一天视图与侧栏计数即时跟随
+  const autoToday = useAutoToday();
 
   const [name, setName] = useState(storedName);
   const [saved, setSaved] = useState(false);
@@ -250,6 +254,37 @@ export function SettingsView({
                   {option.labelKey ? t(option.labelKey) : option.label}
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="settings-card">
+        <div className="setting-row">
+          <div>
+            <div className="setting-label">{t('settings.myday')}</div>
+            <div className="setting-hint">{t('myday.autoTodayHint')}</div>
+          </div>
+          <div className="setting-control">
+            <div
+              className="theme-switch"
+              role="group"
+              aria-label={t('myday.autoTodaySetting')}
+            >
+              <button
+                type="button"
+                aria-pressed={autoToday}
+                onClick={() => setAutoToday(true)}
+              >
+                {t('myday.autoTodayOn')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={!autoToday}
+                onClick={() => setAutoToday(false)}
+              >
+                {t('myday.autoTodayOff')}
+              </button>
             </div>
           </div>
         </div>

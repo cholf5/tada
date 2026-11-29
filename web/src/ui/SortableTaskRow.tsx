@@ -6,13 +6,15 @@ import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { TaskRow } from './TaskRow';
 import type { TaskHandlers } from './taskHandlers';
 
-/** 列表内未完成任务的可拖拽外壳：把 dnd-kit 的节点/手柄接到 TaskRow 上。 */
+/** 未完成任务的可拖拽外壳：把 dnd-kit 的节点/手柄接到 TaskRow 上。 */
 export function SortableTaskRow({
   task,
   lists,
   handlers,
   subtaskCounts,
   selected,
+  showList = false,
+  listName,
 }: {
   task: Row;
   lists: ListRow[];
@@ -20,6 +22,9 @@ export function SortableTaskRow({
   subtaskCounts?: SubtaskCounts;
   /** 详情面板正开着本行：高亮选中态 */
   selected?: boolean;
+  /** 跨列表聚合视图（我的一天）：行上补所属列表名 */
+  showList?: boolean;
+  listName?: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -35,6 +40,8 @@ export function SortableTaskRow({
     <TaskRow
       task={task}
       lists={lists}
+      showList={showList}
+      listName={listName}
       subtaskCounts={subtaskCounts}
       selected={selected}
       rowRef={setNodeRef}
@@ -49,6 +56,7 @@ export function SortableTaskRow({
       onMove={handlers.onMove}
       onDelete={handlers.onDelete}
       onToggleStar={handlers.onToggleStar}
+      onToggleMyDay={handlers.onToggleMyDay}
     />
   );
 }

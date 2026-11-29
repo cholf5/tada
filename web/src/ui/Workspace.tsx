@@ -1,19 +1,21 @@
-import { LIMITS } from '@tada/shared';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { liveGroups, liveLists, type RepoDeps } from '../db/repo';
 import type { TadaDb, TaskRow } from '../db/schema';
 import { useLive } from '../hooks/useLive';
+import { useAutoToday } from '../hooks/useAutoToday';
 import { useI18n } from '../hooks/useI18n';
 import { useSubtaskCounts } from '../hooks/useSubtaskCounts';
+import { useToday } from '../hooks/useToday';
 import type { PersistStatus } from '../lib/storage';
 import type { SyncEngine, SyncSnapshot } from '../sync/engine';
-import { useActions, type AppActions } from '../state/actions';
+import { useActions } from '../state/actions';
 import type { View } from '../state/view';
 import { AllView } from './AllView';
 import { CompletedView } from './CompletedView';
 import { EmptyState } from './EmptyState';
 import { ImportantView } from './ImportantView';
 import { ListView } from './ListView';
+import { MyDayView } from './MyDayView';
 import { PlannedView } from './PlannedView';
 import { SearchResults } from './SearchResults';
 import { SettingsView } from './SettingsView';
@@ -55,9 +57,11 @@ export function Workspace({
   const lists = useLive(() => liveLists(db), [db]) ?? [];
   const groups = useLive(() => liveGroups(db), [db]) ?? [];
   const subtaskCounts = useSubtaskCounts(db);
-  // 同一次全库扫描里顺带算出「计划内」与「重要」计数：口径与 PlannedView / ImportantView
-  // 的任务总数一致，不另开全表遍历。
-  const { counts, plannedCount, importantCount } =
+  const today = useToday();
+  const autoToday = useAutoToday();
+  // 同一次全库扫描里顺带算出「我的一天 / 计划内 / 重要」计数：口径与各视图的任务总数
+  // 一致，不另开全表遍历。我的一天 = 手动计划数 + 开关开启时的今天截止数（排除已计划的）。
+  const { counts, mydayCount, plannedCount, importantCount } =
     useLive(async () => {
       const rows = await db.tasks
         .filter(
@@ -68,13 +72,28 @@ export function Workspace({
       const result: Record<string, number> = {};
       let planned = 0;
       let important = 0;
+      let myDayPlanned = 0;
+      let dueToday = 0;
       for (const row of rows) {
         result[row.listId] = (result[row.listId] ?? 0) + 1;
-        if (row.dueAt !== null && known.has(row.listId)) planned += 1;
-        if (row.starred === 1 && known.has(row.listId)) important += 1;
+        if (!known.has(row.listId)) continue;
+        if (row.dueAt !== null) planned += 1;
+        if (row.starred === 1) important += 1;
+        if (row.myDayAt === today) myDayPlanned += 1;
+        else if (row.dueAt === today) dueToday += 1;
       }
-      return { counts: result, plannedCount: planned, importantCount: important };
-    }, [db, lists]) ?? { counts: {} as Record<string, number>, plannedCount: 0, importantCount: 0 };
+      return {
+        counts: result,
+        plannedCount: planned,
+        importantCount: important,
+        mydayCount: myDayPlanned + (autoToday ? dueToday : 0),
+      };
+    }, [db, lists, today, autoToday]) ?? {
+      counts: {} as Record<string, number>,
+      plannedCount: 0,
+      importantCount: 0,
+      mydayCount: 0,
+    };
 
   const [view, setView] = useState<View>(
     initialPairCode ? { kind: 'settings' } : { kind: 'today' },
@@ -225,11 +244,15 @@ export function Workspace({
       );
     }
 
-    if (lists.length === 0) {
+    if (view.kind === 'myday') {
       return (
-        <NoListsView
+        <MyDayView
+          db={db}
+          lists={lists}
           actions={actions}
-          onCreated={(id) => setView({ kind: 'list', id })}
+          handlers={handlers}
+          subtaskCounts={subtaskCounts}
+          selectedTaskId={selectedTaskId}
         />
       );
     }
@@ -329,6 +352,7 @@ export function Workspace({
         lists={lists}
         groups={groups}
         counts={counts}
+        mydayCount={mydayCount}
         plannedCount={plannedCount}
         importantCount={importantCount}
         view={view}
@@ -381,46 +405,5 @@ export function Workspace({
         />
       ) : null}
     </div>
-  );
-}
-
-function NoListsView({
-  actions,
-  onCreated,
-}: {
-  actions: AppActions;
-  onCreated: (id: string) => void;
-}) {
-  const { t } = useI18n();
-  const [name, setName] = useState('');
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const value = name.trim();
-    if (!value) return;
-    const id = await actions.createList(value);
-    setName('');
-    if (id) onCreated(id);
-  };
-
-  return (
-    <EmptyState
-      title={t('empty.noListsTitle')}
-      hint={t('empty.noListsHint')}
-      action={
-        <form className="empty-form" onSubmit={submit}>
-          <input
-            value={name}
-            maxLength={LIMITS.listName}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={t('common.listName')}
-            aria-label={t('common.listName')}
-          />
-          <button type="submit" className="btn primary">
-            {t('sidebar.newList')}
-          </button>
-        </form>
-      }
-    />
   );
 }

@@ -10,6 +10,8 @@ export interface TaskHandlers {
   onMove(task: TaskRow, listId: string): void;
   onDelete(task: TaskRow): void;
   onToggleStar(task: TaskRow): void;
+  /** 加入 / 移出我的一天（仅顶层任务）；目标态由调用方按渲染时的「今天」算好传入 */
+  onToggleMyDay(task: TaskRow, added: boolean): void;
 }
 
 /**
@@ -65,6 +67,13 @@ export function makeTaskHandlers(
       // 子任务不出星标（跟随父任务）；按钮层已隐藏，这里防御性再拦一道
       if (task.parentId !== null) return;
       void actions.setTaskStarred(task.id, task.starred !== 1);
+    },
+    onToggleMyDay: (task, added) => {
+      // 子任务不出现在我的一天（聚合视图只看顶层任务）；按钮层已隐藏，这里防御性再拦一道。
+      // 方向由调用方按渲染态算好传入：点击动作若现场取「今天」，跨午夜后有最长一个
+      // useToday tick（60s）的窗口会与菜单文案的方向相反。
+      if (task.parentId !== null) return;
+      void actions.setTaskMyDay(task.id, added);
     },
   };
 }

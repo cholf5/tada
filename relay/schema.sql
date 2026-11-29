@@ -63,6 +63,9 @@ CREATE TABLE IF NOT EXISTS tasks (
   done_at    TEXT,
   due_at     TEXT,
   starred    INTEGER NOT NULL DEFAULT 0,
+  -- 我的一天：成员日期（YYYY-MM-DD）与区内排序键，NULL = 不在；客户端按「等于今天」判定成员
+  my_day_at        TEXT,
+  my_day_order_key TEXT,
   order_key  TEXT NOT NULL,
   hlc        TEXT NOT NULL,
   seq        INTEGER NOT NULL,

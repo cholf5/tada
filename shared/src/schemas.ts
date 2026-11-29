@@ -50,6 +50,10 @@ export const taskDataSchema = z.object({
   dueAt: isoDay.nullish(),
   /** 星标；可选字段，旧客户端不带时 strip 通过（校验原则：只增不减） */
   starred: z.boolean().nullish(),
+  /** 我的一天成员日期（YYYY-MM-DD）；可选字段，语义见 entities.ts */
+  myDayAt: isoDay.nullish(),
+  /** 我的一天内的排序键；可选字段，与 myDayAt 同写同清 */
+  myDayOrderKey: z.string().min(1).max(500).nullish(),
   orderKey: z.string().min(1).max(500),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,

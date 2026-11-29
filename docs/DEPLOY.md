@@ -294,6 +294,23 @@ npx wrangler d1 execute tada --remote --file ./schema.sql
 - 已有数据不受影响：新列默认 NULL，等价于「未分组」
 - **顺序必须先迁移中继、再更新客户端**：旧中继不认识 `groups` 实体，会对含它的整批 push 返回 400；客户端会把批次拆成逐条重试，其余改动照常上传，但 `groups` 条目会进入隔离区（设置页显示「数据不合法，已跳过」），升级中继后也**不会自动重推**——需要设置页「重新上传本地数据」或重新编辑该分组，「清除提示」只删提示、不重推。按顺序部署可完全避开此窗口
 
+### 已有部署的 relay 迁移（我的一天 / F-007 起）
+
+我的一天给 `tasks` 表新增了 `my_day_at`、`my_day_order_key` 两列。部署含 F-007 的新版之前，对**有数据的旧实例**执行一次：
+
+```bash
+cd relay
+npx wrangler d1 execute tada --remote --command \
+  "ALTER TABLE tasks ADD COLUMN my_day_at TEXT"
+npx wrangler d1 execute tada --remote --command \
+  "ALTER TABLE tasks ADD COLUMN my_day_order_key TEXT"
+```
+
+- 全新部署不需要这一步：`schema.sql` 里已包含这两列
+- 本地联调库同理，把 `--remote` 换成 `--local`，并按第 14 节加上 `--config relay/wrangler.toml`
+- 已有数据不受影响：新列默认 NULL，等价于「不在我的一天」
+- 与 F-006 不同，本次没有新实体，只是加列：即使先更新客户端、后迁移中继，也只是我的一天标记暂不上传（旧中继对未知字段静默 strip，不会报错、不会进隔离区），按推荐顺序部署则完全没有窗口
+
 ---
 
 ## 10. 可选：自定义域名

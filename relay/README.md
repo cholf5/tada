@@ -52,6 +52,10 @@ Cloudflare Worker + D1。前端（`web/dist`）和 API 同源部署在同一个 
 `groups` 是列表分组实体（F-006 起）；`lists.groupId` 是可选字段，null 或缺省表示未分组，
 指向的分组行可以已经先被删除（悬空引用合法，客户端显示层自行兜底）。
 
+`tasks.myDayAt` / `tasks.myDayOrderKey` 是可选字段（F-007 起，我的一天）：
+成员日期（YYYY-MM-DD）与区内排序键，null 或缺省表示不在；语义由客户端定义，
+服务端只做存储与 LWW 转发。
+
 `deleted: true` 时不需要 `data`，服务端只把已有行标删，并同时刷新 `updated_at`。
 
 push 响应里的 `lastSeq` **仅信息用途**：它是服务端当前最大的 seq，

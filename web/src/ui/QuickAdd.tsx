@@ -8,9 +8,12 @@ import { Icon } from './icons';
 export function QuickAdd({
   listId,
   actions,
+  myDay = false,
 }: {
   listId: string;
   actions: AppActions;
+  /** 我的一天模式：创建的任务落进指定列表并自动加入今天 */
+  myDay?: boolean;
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState('');
@@ -21,7 +24,7 @@ export function QuickAdd({
     const value = title.trim();
     if (!value) return;
     setTitle('');
-    await actions.createTask(listId, value);
+    await actions.createTask(listId, value, myDay ? { myDay: true } : undefined);
     inputRef.current?.focus();
   };
 
@@ -35,8 +38,8 @@ export function QuickAdd({
         value={title}
         maxLength={LIMITS.taskTitle}
         onChange={(event) => setTitle(event.target.value)}
-        placeholder={t('quickAdd.placeholder')}
-        aria-label={t('quickAdd.aria')}
+        placeholder={myDay ? t('quickAdd.mydayPlaceholder') : t('quickAdd.placeholder')}
+        aria-label={myDay ? t('quickAdd.mydayAria') : t('quickAdd.aria')}
         autoComplete="off"
       />
     </form>

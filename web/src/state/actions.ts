@@ -22,14 +22,22 @@ export interface AppActions {
     nextKey: string | null,
   ): Promise<void>;
 
-  createTask(listId: string, title: string, dueAt?: string | null): Promise<string | null>;
+  createTask(
+    listId: string,
+    title: string,
+    options?: { dueAt?: string | null; myDay?: boolean },
+  ): Promise<string | null>;
   createSubtask(parentId: string, title: string): Promise<string | null>;
   updateTask(id: string, patch: TaskPatch): Promise<void>;
   setTaskDone(id: string, done: boolean): Promise<void>;
   setTaskStarred(id: string, starred: boolean): Promise<void>;
+  /** 加入 / 移出我的一天 */
+  setTaskMyDay(id: string, added: boolean): Promise<void>;
   deleteTask(id: string): Promise<void>;
   moveTask(id: string, listId: string): Promise<void>;
   reorderTask(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
+  /** 我的一天计划区内拖拽排序 */
+  reorderMyDayTask(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
 }
 
 /** 所有写操作走这里：先落本地库，再通知同步引擎 1s 后推送 */
@@ -55,16 +63,24 @@ export function useActions(deps: RepoDeps, engine: SyncEngine): AppActions {
         notify(repo.reorderGroup(deps, id, previousKey, nextKey)),
       setListGroup: (id, groupId, previousKey, nextKey) =>
         notify(repo.setListGroup(deps, id, groupId, previousKey, nextKey)),
-      createTask: (listId, title, dueAt) =>
-        notify(repo.createTask(deps, listId, title, { dueAt: dueAt ?? null })),
+      createTask: (listId, title, options) =>
+        notify(
+          repo.createTask(deps, listId, title, {
+            dueAt: options?.dueAt ?? null,
+            myDay: options?.myDay,
+          }),
+        ),
       createSubtask: (parentId, title) => notify(repo.createSubtask(deps, parentId, title)),
       updateTask: (id, patch) => notify(repo.updateTask(deps, id, patch)),
       setTaskDone: (id, done) => notify(repo.setTaskDone(deps, id, done)),
       setTaskStarred: (id, starred) => notify(repo.setTaskStarred(deps, id, starred)),
+      setTaskMyDay: (id, added) => notify(repo.setTaskMyDay(deps, id, added)),
       deleteTask: (id) => notify(repo.deleteTask(deps, id)),
       moveTask: (id, listId) => notify(repo.moveTaskToList(deps, id, listId)),
       reorderTask: (id, previousKey, nextKey) =>
         notify(repo.reorderTask(deps, id, previousKey, nextKey)),
+      reorderMyDayTask: (id, previousKey, nextKey) =>
+        notify(repo.reorderMyDayTask(deps, id, previousKey, nextKey)),
     };
   }, [deps, engine]);
 }

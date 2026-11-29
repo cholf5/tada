@@ -57,6 +57,13 @@ export interface TaskRow {
    * - 不新增 Dexie 索引、不 bump version——查询沿用 `.filter` 模式，新旧行混存无害。
    */
   starred?: Flag;
+  /**
+   * 我的一天（每日计划视图）成员日期：本地日期 YYYY-MM-DD。可选是有意的，理由同 starred；
+   * 成员判定是「等于今天」——跨午夜旧值天然失配，每日清零不需要任何重置写入。
+   */
+  myDayAt?: string | null;
+  /** 我的一天内的排序键，与 myDayAt 同写同清；不加索引，理由同上 */
+  myDayOrderKey?: string | null;
   orderKey: string;
   hlc: string;
   createdAt: string;
@@ -78,6 +85,13 @@ export interface MetaValues {
 }
 
 export type MetaKey = keyof MetaValues;
+
+/**
+ * 内置「任务」列表：固定 id 的普通 list 行，bootstrap 时缺了就补建，靠正常同步收敛到各端。
+ * 它不进侧栏的用户列表区（侧栏固定入口显示），不可改名 / 删除 / 配色 / 排序；
+ * 行内 name 只是数据占位，显示名一律走 `listDisplayName` 的 i18n 覆盖。
+ */
+export const TASKS_LIST_ID = '00000000-0000-4000-8000-000000000001';
 
 export interface MetaRow {
   key: string;

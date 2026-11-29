@@ -4,6 +4,7 @@ import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { useToday } from '../hooks/useToday';
 import type { TadaDb, ListRow, TaskRow } from '../db/schema';
 import type { MessageKey } from '../lib/i18n';
+import { listDisplayName } from '../lib/listName';
 import { groupPlannedTasks, type PlannedGroupKey } from '../lib/planned';
 import { EmptyState } from './EmptyState';
 import { TaskRow as TaskItem } from './TaskRow';
@@ -52,7 +53,9 @@ export function PlannedView({
     }, [db, lists]) ?? [];
 
   const groups = groupPlannedTasks(tasks, today);
-  const names = new Map(lists.map((list) => [list.id, list.name] as const));
+  const names = new Map(
+    lists.map((list) => [list.id, listDisplayName(list, t)] as const),
+  );
 
   return (
     <section className="view">
@@ -126,6 +129,7 @@ function TaskGroup({
             onMove={handlers.onMove}
             onDelete={handlers.onDelete}
             onToggleStar={handlers.onToggleStar}
+            onToggleMyDay={handlers.onToggleMyDay}
           />
         ))}
       </ul>

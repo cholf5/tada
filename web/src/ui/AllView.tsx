@@ -4,6 +4,7 @@ import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { listColor } from '../lib/colors';
+import { listDisplayName } from '../lib/listName';
 import { EmptyState } from './EmptyState';
 import { TaskRow as TaskItem } from './TaskRow';
 import type { TaskHandlers } from './taskHandlers';
@@ -62,7 +63,7 @@ export function AllView({
               <div className="group" key={list.id}>
                 <h2 className="group-title">
                   <span className="list-dot" style={{ background: listColor(list.color) }} />
-                  {list.name}
+                  {listDisplayName(list, t)}
                   <span className="badge-count">{groupTasks.length}</span>
                 </h2>
                 <ul className="task-list">
@@ -79,6 +80,7 @@ export function AllView({
                       onMove={handlers.onMove}
                       onDelete={handlers.onDelete}
                       onToggleStar={handlers.onToggleStar}
+                      onToggleMyDay={handlers.onToggleMyDay}
                     />
                   ))}
                 </ul>

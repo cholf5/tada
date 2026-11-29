@@ -11,7 +11,9 @@ export type IconName =
   | 'calendar'
   | 'settings'
   | 'sun'
+  | 'sunrise'
   | 'inbox'
+  | 'home'
   | 'list'
   | 'trash'
   | 'close'
@@ -91,6 +93,24 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="m17.3 17.3 1.4 1.4" />
       <path d="m5.3 18.7 1.4-1.4" />
       <path d="m17.3 6.7 1.4-1.4" />
+    </>
+  ),
+  // 我的一天：地平线上的半个太阳（区别于「今天」的整日太阳），描边风格与现有图标一致
+  sunrise: (
+    <>
+      <path d="M4 17.5h16" />
+      <path d="M7.5 17.5a4.5 4.5 0 0 1 9 0" />
+      <path d="M12 9V6.5" />
+      <path d="m6.7 11.2-1.8-1.8" />
+      <path d="m17.3 11.2 1.8-1.8" />
+      <path d="M3.5 21h17" />
+    </>
+  ),
+  // 内置「任务」列表：小房子（沿用 MS To Do 的 Tasks 视觉语义），与 inbox（全部）区分
+  home: (
+    <>
+      <path d="m4.5 10.5 7.5-6 7.5 6" />
+      <path d="M6.5 9V19.5h11V9" />
     </>
   ),
   inbox: (

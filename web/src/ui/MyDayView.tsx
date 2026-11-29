@@ -1,0 +1,163 @@
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import type { ListRow, TadaDb } from '../db/schema';
+import { TASKS_LIST_ID } from '../db/schema';
+import { useLive } from '../hooks/useLive';
+import { useI18n } from '../hooks/useI18n';
+import { useAutoToday } from '../hooks/useAutoToday';
+import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
+import { useToday } from '../hooks/useToday';
+import { selectDueTodayForMyDay, selectMyDayTasks } from '../lib/myday';
+import { listDisplayName } from '../lib/listName';
+import type { AppActions } from '../state/actions';
+import { EmptyState } from './EmptyState';
+import { QuickAdd } from './QuickAdd';
+import { SortableTaskRow } from './SortableTaskRow';
+import { TaskRow as TaskItem } from './TaskRow';
+import type { TaskHandlers } from './taskHandlers';
+import { useSortableSensors } from './useSortableSensors';
+
+/**
+ * 我的一天：每日计划视图。
+ *
+ * - 计划区：手动加入的任务（myDayAt === 今天），区内可拖拽排序（myDayOrderKey），
+ *   与任务在原列表里的位置互不影响；跨午夜 myDayAt 失配即自动清零；
+ * - 「今天截止」自动区：截止日期是今天的任务自动出现（设置里可关，默认开），
+ *   排除已在计划区的；没有成员状态，不想要就改截止日期或关开关。
+ */
+export function MyDayView({
+  db,
+  lists,
+  actions,
+  handlers,
+  subtaskCounts,
+  selectedTaskId,
+}: {
+  db: TadaDb;
+  lists: ListRow[];
+  actions: AppActions;
+  handlers: TaskHandlers;
+  subtaskCounts?: SubtaskCounts;
+  /** 详情面板正开着的任务 id：透传到行上高亮选中态 */
+  selectedTaskId?: string | null;
+}) {
+  const { t } = useI18n();
+  const today = useToday();
+  const autoToday = useAutoToday();
+
+  // 一次全库扫描同时算出计划区与自动区：排除集来自计划区结果，二者保持同源
+  const dayData =
+    useLive(async () => {
+      const rows = await db.tasks.toArray();
+      const plannedNow = selectMyDayTasks(rows, lists, today);
+      const dueTodayNow = selectDueTodayForMyDay(
+        rows,
+        lists,
+        today,
+        new Set(plannedNow.map((task) => task.id)),
+      );
+      return { planned: plannedNow, dueToday: dueTodayNow };
+    }, [db, lists, today]) ?? { planned: [], dueToday: [] };
+  const planned = dayData.planned;
+  const dueToday = dayData.dueToday;
+
+  const names = new Map(
+    lists.map((list) => [list.id, listDisplayName(list, t)] as const),
+  );
+
+  const sensors = useSortableSensors();
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const oldIndex = planned.findIndex((task) => task.id === active.id);
+    const newIndex = planned.findIndex((task) => task.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+
+    const reordered = arrayMove(planned, oldIndex, newIndex);
+    const previousKey = newIndex > 0 ? (reordered[newIndex - 1]?.myDayOrderKey ?? null) : null;
+    const nextKey =
+      newIndex < reordered.length - 1 ? (reordered[newIndex + 1]?.myDayOrderKey ?? null) : null;
+    void actions.reorderMyDayTask(String(active.id), previousKey, nextKey);
+  };
+
+  // 计数与渲染同口径：自动区被开关关掉时不计入（侧栏计数同规则，Workspace.mydayCount）
+  const total = planned.length + (autoToday ? dueToday.length : 0);
+
+  return (
+    <section className="view">
+      <header className="view-header">
+        <h1 className="view-title">{t('nav.myday')}</h1>
+        <span className="view-count">{t('myday.count', { count: total })}</span>
+      </header>
+
+      {/* 直接新建的任务落进内置「任务」列表并自动加入今天 */}
+      <QuickAdd listId={TASKS_LIST_ID} actions={actions} myDay />
+
+      {total === 0 ? (
+        <EmptyState title={t('myday.emptyTitle')} hint={t('myday.emptyHint')} />
+      ) : (
+        <>
+          {planned.length > 0 ? (
+            <DndContext
+              id="tasks-in-myday"
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <SortableContext
+                items={planned.map((task) => task.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <ul className="task-list myday-planned">
+                  {planned.map((task) => (
+                    <SortableTaskRow
+                      key={task.id}
+                      task={task}
+                      lists={lists}
+                      handlers={handlers}
+                      subtaskCounts={subtaskCounts}
+                      selected={task.id === selectedTaskId}
+                      showList
+                      listName={names.get(task.listId) ?? t('common.unknownList')}
+                    />
+                  ))}
+                </ul>
+              </SortableContext>
+            </DndContext>
+          ) : null}
+
+          {autoToday && dueToday.length > 0 ? (
+            <div className="group myday-auto">
+              <h2 className="group-title">
+                {t('myday.dueToday')}
+                <span className="badge-count">{dueToday.length}</span>
+              </h2>
+              <ul className="task-list">
+                {dueToday.map((task) => (
+                  <TaskItem
+                    key={task.id}
+                    task={task}
+                    lists={lists}
+                    showList
+                    listName={names.get(task.listId) ?? t('common.unknownList')}
+                    subtaskCounts={subtaskCounts}
+                    selected={task.id === selectedTaskId}
+                    onToggle={handlers.onToggle}
+                    onOpen={handlers.onOpen}
+                    onRename={handlers.onRename}
+                    onMove={handlers.onMove}
+                    onDelete={handlers.onDelete}
+                    onToggleStar={handlers.onToggleStar}
+                    onToggleMyDay={handlers.onToggleMyDay}
+                  />
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}

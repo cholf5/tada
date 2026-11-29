@@ -349,6 +349,63 @@ describe('applyPush：LWW（真实 SQL）', () => {
     expect(pulledStarred(second, 'task-1')).toBe(false);
   });
 
+  it('my_day 列往返：带我的一天标记原样读回，缺省落为 NULL（TC-T01）', async () => {
+    const db = makeDb();
+    const task = (
+      id: string,
+      hlc: string,
+      myDay?: { myDayAt: string; myDayOrderKey: string },
+    ): IncomingChange => ({
+      entity: 'tasks',
+      id,
+      hlc,
+      deleted: false,
+      data: {
+        listId: '11111111-1111-4111-8111-111111111111',
+        parentId: null,
+        title: '任务',
+        notes: null,
+        done: false,
+        doneAt: null,
+        dueAt: null,
+        ...(myDay === undefined ? {} : myDay),
+        orderKey: 'a0',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    });
+    const dataOf = (page: { changes: { entity: string; id: string; data?: unknown }[] }, id: string) =>
+      page.changes.find((change) => change.entity === 'tasks' && change.id === id)
+        ?.data as TaskData | undefined;
+
+    // 带 myDayAt 的行原样往返；不带（旧客户端）落为 NULL
+    await applyPush(
+      db,
+      [
+        task('task-1', h(1000), { myDayAt: '2026-11-29', myDayOrderKey: 'a0' }),
+        task('task-2', h(1001)),
+      ],
+      TS,
+    );
+    const row = await db
+      .prepare(`SELECT my_day_at, my_day_order_key FROM tasks WHERE id = ?1`)
+      .bind('task-2')
+      .first<{ my_day_at: string | null; my_day_order_key: string | null }>();
+    expect(row?.my_day_at).toBeNull();
+    expect(row?.my_day_order_key).toBeNull();
+
+    let page = await pullPage(db, 0, 10);
+    expect(dataOf(page, 'task-1')?.myDayAt).toBe('2026-11-29');
+    expect(dataOf(page, 'task-1')?.myDayOrderKey).toBe('a0');
+    expect(dataOf(page, 'task-2')?.myDayAt).toBeNull();
+
+    // ON CONFLICT DO UPDATE 分支：移出我的一天后两个字段落 NULL
+    await applyPush(db, [task('task-1', h(2000))], TS);
+    page = await pullPage(db, 2, 10);
+    expect(dataOf(page, 'task-1')?.myDayAt).toBeNull();
+    expect(dataOf(page, 'task-1')?.myDayOrderKey).toBeNull();
+  });
+
   it('groups 实体写进 groups 表，pull 原样往返（TC-G01）', async () => {
     const db = makeDb();
     await applyPush(db, [groupChange('group-1', h(1000), '项目')], TS);

@@ -66,6 +66,9 @@ export function taskData(row: TaskRow): TaskData {
     dueAt: row.dueAt,
     // 旧行可能没有这个字段（undefined）：统一归一为 boolean，缺省即 false
     starred: row.starred === 1,
+    // 我的一天成员标记同理：undefined 统一归一为 null，缺省即不在
+    myDayAt: row.myDayAt ?? null,
+    myDayOrderKey: row.myDayOrderKey ?? null,
     orderKey: row.orderKey,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

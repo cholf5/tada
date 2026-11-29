@@ -106,8 +106,10 @@ describe('HLC 水位持久化（真实 Dexie + fake-indexeddb）', () => {
       });
 
       const batch = await collectPushBatch({ db, clock });
-      expect(batch.changes).toHaveLength(1);
-      expect(batch.changes[0]?.deleted).toBe(true);
+      // bootstrap 会顺带补建内置「任务」列表并入队；本用例只关心墓碑那一行
+      const tombstones = batch.changes.filter((change) => change.id === missingId);
+      expect(tombstones).toHaveLength(1);
+      expect(tombstones[0]?.deleted).toBe(true);
 
       const stored = await getMeta(db, 'lastHlc');
       expect(stored).toBeTruthy();

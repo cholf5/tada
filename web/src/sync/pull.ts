@@ -211,6 +211,9 @@ async function applyTaskChange(
       dueAt: parsed.data.dueAt ?? null,
       // 旧服务端 / 旧客户端的数据可能不带 starred：nullish 校验后归一为 0/1
       starred: parsed.data.starred ? 1 : 0,
+      // 我的一天标记同理：不带时归一为 null（不在）
+      myDayAt: parsed.data.myDayAt ?? null,
+      myDayOrderKey: parsed.data.myDayOrderKey ?? null,
       orderKey: parsed.data.orderKey,
       createdAt: parsed.data.createdAt,
       updatedAt: parsed.data.updatedAt,
@@ -241,6 +244,9 @@ async function applyTaskChange(
       dueAt: parsed.data.dueAt ?? null,
       // 旧服务端 / 旧客户端的数据可能不带 starred：nullish 校验后归一为 0/1
       starred: parsed.data.starred ? 1 : 0,
+      // 我的一天标记同理：不带时归一为 null（不在）
+      myDayAt: parsed.data.myDayAt ?? null,
+      myDayOrderKey: parsed.data.myDayOrderKey ?? null,
       orderKey: parsed.data.orderKey,
       createdAt: parsed.data.createdAt,
       updatedAt: parsed.data.updatedAt,

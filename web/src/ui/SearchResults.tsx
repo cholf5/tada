@@ -1,6 +1,7 @@
 import type { ListRow, TaskRow } from '../db/schema';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
+import { listDisplayName } from '../lib/listName';
 import { EmptyState } from './EmptyState';
 import { TaskRow as TaskItem } from './TaskRow';
 import type { TaskHandlers } from './taskHandlers';
@@ -25,7 +26,9 @@ export function SearchResults({
   selectedTaskId?: string | null;
 }) {
   const { t } = useI18n();
-  const names = new Map(lists.map((list) => [list.id, list.name] as const));
+  const names = new Map(
+    lists.map((list) => [list.id, listDisplayName(list, t)] as const),
+  );
 
   return (
     <section className="view">
@@ -54,6 +57,7 @@ export function SearchResults({
               onMove={handlers.onMove}
               onDelete={handlers.onDelete}
               onToggleStar={handlers.onToggleStar}
+              onToggleMyDay={handlers.onToggleMyDay}
             />
           ))}
         </ul>

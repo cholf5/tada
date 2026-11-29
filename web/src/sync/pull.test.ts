@@ -87,6 +87,7 @@ function taskChange(options: {
   title: string;
   id?: string;
   deleted?: boolean;
+  myDay?: { myDayAt: string; myDayOrderKey: string };
 }): WireChange {
   const data: TaskData = {
     listId: options.listId,
@@ -96,6 +97,7 @@ function taskChange(options: {
     done: false,
     doneAt: null,
     dueAt: null,
+    ...(options.myDay ?? {}),
     orderKey: 'a0',
     createdAt: TS,
     updatedAt: TS,
@@ -182,6 +184,29 @@ describe('pull 合并', () => {
     // 覆盖为「不带 groupId」的旧客户端版本：未分组
     await applyPullPage(db, [listChange({ hlc: h(2000), name: '工作' })]);
     expect((await db.lists.get(LIST_A))?.groupId).toBeNull();
+  });
+
+  it('tasks 行带 myDayAt 原样落库；不带该字段的旧数据归一为 null', async () => {
+    await applyPullPage(
+      db,
+      [
+        taskChange({
+          hlc: h(1000),
+          listId: LIST_A,
+          title: '计划',
+          myDay: { myDayAt: '2026-11-29', myDayOrderKey: 'a0' },
+        }),
+      ],
+    );
+    const planned = await db.tasks.get(TASK_A);
+    expect(planned?.myDayAt).toBe('2026-11-29');
+    expect(planned?.myDayOrderKey).toBe('a0');
+
+    // 覆盖为「不带 myDayAt」的旧客户端版本：不在我的一天
+    await applyPullPage(db, [taskChange({ hlc: h(2000), listId: LIST_A, title: '计划' })]);
+    const plain = await db.tasks.get(TASK_A);
+    expect(plain?.myDayAt).toBeNull();
+    expect(plain?.myDayOrderKey).toBeNull();
   });
 
   it('远端更新覆盖本地时，删掉该行的 outbox 条目', async () => {

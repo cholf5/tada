@@ -40,6 +40,10 @@ export interface TaskDbRow {
   due_at: string | null;
   /** Worker 已更新但 D1 还没跑 ALTER TABLE 时，SELECT * 里没有这一列，读出来是 undefined */
   starred?: number;
+  /** 我的一天成员日期；列不存在（未迁移）时读出来是 undefined，映射时降级为 null */
+  my_day_at?: string | null;
+  /** 我的一天内排序键；未迁移时同上 */
+  my_day_order_key?: string | null;
   order_key: string;
   hlc: string;
   seq: number;
@@ -111,6 +115,9 @@ export function toTaskChange(row: TaskDbRow): SeqTaskChange {
       dueAt: row.due_at,
       // 列不存在（未迁移）时视为 false：「还没人星标过」，而不是把全库误标成星标
       starred: (row.starred ?? 0) !== 0,
+      // 列不存在（未迁移）或为 NULL 时统一为 null：不在我的一天，而不是把 undefined 漏进响应
+      myDayAt: row.my_day_at ?? null,
+      myDayOrderKey: row.my_day_order_key ?? null,
       orderKey: row.order_key,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

@@ -4,8 +4,10 @@ import { subtasksOf } from '../db/repo';
 import type { ListRow, TaskRow, TadaDb } from '../db/schema';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
+import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { formatCreatedAt } from '../lib/dates';
+import { listDisplayName } from '../lib/listName';
 import type { AppActions } from '../state/actions';
 import { confirmPendingSubtasks } from './taskHandlers';
 import { Icon } from './icons';
@@ -37,6 +39,7 @@ export function TaskDetail({
   onClose: () => void;
 }) {
   const { t, lang } = useI18n();
+  const today = useToday();
   const titleRef = useRef<HTMLInputElement | null>(null);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
   const subtaskInputRef = useRef<HTMLInputElement | null>(null);
@@ -138,24 +141,37 @@ export function TaskDetail({
     void actions.setTaskDone(task.id, task.done === 0);
   };
 
+  const inMyDay = task.myDayAt === today;
+
   return (
     <div className="detail-body">
       <header className="detail-header">
         <span className="detail-heading">
           {isSubtask ? t('detail.subtaskTitle') : t('detail.title')}
         </span>
-        {/* 星标只给顶层任务：子任务跟随父任务，详情里不放切换入口 */}
+        {/* 星标 / 我的一天只给未完成的顶层任务：子任务跟随父任务，详情里不放切换入口 */}
         <div className="detail-header-actions">
-          {!isSubtask ? (
-            <button
-              type="button"
-              className={`icon-btn star-btn${task.starred === 1 ? ' is-starred' : ''}`}
-              aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
-              aria-pressed={task.starred === 1}
-              onClick={() => void actions.setTaskStarred(task.id, task.starred !== 1)}
-            >
-              <Icon name="star" size={18} />
-            </button>
+          {!isSubtask && task.done === 0 ? (
+            <>
+              <button
+                type="button"
+                className={`icon-btn myday-btn${inMyDay ? ' is-active' : ''}`}
+                aria-label={inMyDay ? t('task.removeFromMyDay') : t('task.addToMyDay')}
+                aria-pressed={inMyDay}
+                onClick={() => void actions.setTaskMyDay(task.id, !inMyDay)}
+              >
+                <Icon name="sunrise" size={18} />
+              </button>
+              <button
+                type="button"
+                className={`icon-btn star-btn${task.starred === 1 ? ' is-starred' : ''}`}
+                aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
+                aria-pressed={task.starred === 1}
+                onClick={() => void actions.setTaskStarred(task.id, task.starred !== 1)}
+              >
+                <Icon name="star" size={18} />
+              </button>
+            </>
           ) : null}
           <button
             type="button"
@@ -332,7 +348,7 @@ export function TaskDetail({
             >
               {lists.map((list) => (
                 <option key={list.id} value={list.id}>
-                  {list.name}
+                  {listDisplayName(list, t)}
                 </option>
               ))}
             </select>

@@ -34,3 +34,22 @@ describe('行内重命名', () => {
     expect(updateTask).not.toHaveBeenCalled();
   });
 });
+
+describe('我的一天切换', () => {
+  it('目标态由调用方显式传入并透传给 setTaskMyDay；子任务拦截', () => {
+    const setTaskMyDay = vi.fn(async () => undefined);
+    const actions = { setTaskMyDay } as unknown as AppActions;
+    const handlers = makeTaskHandlers(actions, () => undefined);
+
+    // 方向不在 handler 里现场判定：跨午夜后调用方按渲染态取反，避免与菜单文案脱节
+    handlers.onToggleMyDay({ id: 'task-1', parentId: null } as TaskRow, true);
+    expect(setTaskMyDay).toHaveBeenCalledWith('task-1', true);
+
+    handlers.onToggleMyDay({ id: 'task-1', parentId: null } as TaskRow, false);
+    expect(setTaskMyDay).toHaveBeenLastCalledWith('task-1', false);
+
+    setTaskMyDay.mockClear();
+    handlers.onToggleMyDay({ id: 'task-2', parentId: 'task-1' } as TaskRow, true);
+    expect(setTaskMyDay).not.toHaveBeenCalled();
+  });
+});

@@ -160,6 +160,31 @@ describe('taskDataSchema', () => {
     expect(legacy).toEqual(TASK);
     expect('starred' in legacy).toBe(false);
   });
+
+  it('myDayAt / myDayOrderKey 接受合法值 / null / 省略（TC-011：旧数据校验通过）', () => {
+    // 带我的一天标记的新数据：原样保留
+    const planned = taskDataSchema.parse({
+      ...TASK,
+      myDayAt: '2026-11-29',
+      myDayOrderKey: 'a0',
+    });
+    expect(planned.myDayAt).toBe('2026-11-29');
+    expect(planned.myDayOrderKey).toBe('a0');
+    // 显式 null（移出我的一天）与省略（旧客户端数据）都合法
+    expect(taskDataSchema.safeParse({ ...TASK, myDayAt: null, myDayOrderKey: null }).success).toBe(
+      true,
+    );
+    const legacy = taskDataSchema.parse({ ...TASK });
+    expect(legacy).toEqual(TASK);
+    expect('myDayAt' in legacy).toBe(false);
+    expect('myDayOrderKey' in legacy).toBe(false);
+    // 格式约束：日期必须 YYYY-MM-DD，排序键与 orderKey 同源（非空 + 长度上界）
+    expect(taskDataSchema.safeParse({ ...TASK, myDayAt: '2026-1-1' }).success).toBe(false);
+    expect(taskDataSchema.safeParse({ ...TASK, myDayOrderKey: '' }).success).toBe(false);
+    expect(taskDataSchema.safeParse({ ...TASK, myDayOrderKey: 'x'.repeat(501) }).success).toBe(
+      false,
+    );
+  });
 });
 
 describe('实体映射与同步负载', () => {

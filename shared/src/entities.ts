@@ -36,6 +36,14 @@ export interface Task {
   dueAt: string | null;
   /** 星标（「重要」视图）。可选：旧数据没有这个字段，缺省视为 false */
   starred?: boolean;
+  /**
+   * 我的一天（每日计划视图）成员日期：本地日期 YYYY-MM-DD。
+   * 可选：旧数据没有这个字段，缺省视为不在；
+   * 成员判定是「等于今天」——跨午夜旧值天然失配，每日清零不需要任何重置写入。
+   */
+  myDayAt?: string | null;
+  /** 我的一天内的排序键，与 myDayAt 同写同清；可选字段，语义同上 */
+  myDayOrderKey?: string | null;
   orderKey: string;
   createdAt: string;
   updatedAt: string;

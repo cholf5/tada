@@ -1,7 +1,8 @@
 import { LIMITS } from '@tada/shared';
 import { keyAtEnd, keyAtStart, keyBetween, maxKey, minKey } from './ordering';
 import { dropOutbox, enqueueOutbox, outboxKey, splitOutboxKey } from './outbox';
-import type { TadaDb, Flag, GroupRow, ListRow, TaskRow } from './schema';
+import { TASKS_LIST_ID, type TadaDb, type Flag, type GroupRow, type ListRow, type TaskRow } from './schema';
+import { toIsoDate } from '../lib/dates';
 import { newId } from '../lib/ids';
 
 export interface Clock {
@@ -169,6 +170,43 @@ export async function deleteList(deps: RepoDeps, id: string): Promise<void> {
   });
 }
 
+/**
+ * 补建内置「任务」列表（我的一天里直接新建的落点）。
+ *
+ * 固定 id 的普通 list 行：首次启动（或升级到本版本）时缺了就补，幂等；
+ * 靠正常同步收敛到其他设备。行内 name 只是数据占位，显示名走 i18n 覆盖。
+ */
+export async function ensureTasksList(
+  db: TadaDb,
+  clock: Clock,
+  now: Date = new Date(),
+): Promise<void> {
+  const existing = await db.lists.get(TASKS_LIST_ID);
+  if (existing && existing.deleted === 0) return;
+
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    // 事务内重读：多标签页同时启动时可能已经建好
+    const current = await db.lists.get(TASKS_LIST_ID);
+    if (current && current.deleted === 0) return;
+    const hlc = clock.next();
+    const last = await db.lists.orderBy('orderKey').last();
+    const row: ListRow = {
+      id: TASKS_LIST_ID,
+      name: 'Tasks',
+      color: null,
+      // 排序键对「任务」无实际用途（不进用户列表区、不可排序），合法即可
+      orderKey: keyAtEnd(last?.orderKey ?? null),
+      hlc,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      deleted: 0,
+      remote: 0,
+    };
+    await db.lists.put(row);
+    await enqueueOutbox(db, 'lists', TASKS_LIST_ID, hlc);
+  });
+}
+
 /* ------------------------------------------------------------------ *
  * 分组
  * ------------------------------------------------------------------ */
@@ -310,15 +348,21 @@ export async function createTask(
   deps: RepoDeps,
   listId: string,
   title: string,
-  options: { notes?: string | null; dueAt?: string | null } = {},
+  options: { notes?: string | null; dueAt?: string | null; myDay?: boolean } = {},
 ): Promise<string | null> {
   const trimmed = clip(title.trim(), LIMITS.taskTitle);
   if (trimmed === '') return null;
 
   const { db, clock } = deps;
+  // 内置「任务」列表可能在会话中途被远端墓碑拉删（旧版客户端当普通列表删了）：
+  // 顺带补建，避免产出落在无行 listId 上的孤儿任务。行健在时只是一次主键查询。
+  if (listId === TASKS_LIST_ID) await ensureTasksList(db, clock);
   const orderKey = await firstTaskKey(db, listId);
   const id = newId();
   const ts = timestamp(deps);
+  const today = toIsoDate(new Date(ts));
+  // 直接在我的一天里新建时，同一次写里带上成员标记，追加到当天计划区末尾
+  const myDayOrderKey = options.myDay ? await myDayEndKey(db, today) : null;
 
   await db.transaction('rw', ALL_TABLES(db), async () => {
     const hlc = clock.next();
@@ -333,6 +377,8 @@ export async function createTask(
       dueAt: options.dueAt ?? null,
       // 新行统一显式带上星标，避免「半新半旧」的行有的有字段有的没有
       starred: 0,
+      myDayAt: options.myDay ? today : null,
+      myDayOrderKey,
       orderKey,
       hlc,
       createdAt: ts,
@@ -393,8 +439,10 @@ export async function createSubtask(
       done: 0,
       doneAt: null,
       dueAt: null,
-      // 子任务不出星标（跟随父任务），新行统一显式置 0
+      // 子任务不出星标（跟随父任务），也不出我的一天标记，新行统一显式置空
       starred: 0,
+      myDayAt: null,
+      myDayOrderKey: null,
       orderKey,
       hlc,
       createdAt: ts,
@@ -520,6 +568,70 @@ export async function setTaskStarred(
 
     const hlc = clock.next();
     await db.tasks.put({ ...row, starred: target, hlc, updatedAt: timestamp(deps) });
+    await enqueueOutbox(db, 'tasks', id, hlc);
+  });
+}
+
+/** 我的一天计划区的追加位置：现有当天成员的最大排序键之后（旧日期残留不参与）。 */
+async function myDayEndKey(db: TadaDb, today: string): Promise<string> {
+  const rows = await db.tasks
+    .filter((task) => task.deleted === 0 && task.myDayAt === today)
+    .toArray();
+  return keyAtEnd(maxKey(rows.map((row) => row.myDayOrderKey ?? '')));
+}
+
+/**
+ * 加入 / 移出我的一天（每日计划视图）。
+ *
+ * - 成员判定是 `myDayAt === 今天`：跨午夜旧值天然失配即视为已清零，
+ *   不需要任何跨天重置写入，任务本体留在原列表；
+ * - 加入时追加到当天计划区末尾（排序键取现有成员最大值之后）；
+ * - 子任务不出现在我的一天（聚合视图只看顶层任务），直接忽略。
+ */
+export async function setTaskMyDay(deps: RepoDeps, id: string, added: boolean): Promise<void> {
+  const { db, clock } = deps;
+  const ts = timestamp(deps);
+  const today = toIsoDate(new Date(ts));
+
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const row = await db.tasks.get(id);
+    if (!row || row.deleted === 1 || row.parentId !== null) return;
+
+    if (added) {
+      if (row.myDayAt === today) return;
+      const orderKey = await myDayEndKey(db, today);
+      const hlc = clock.next();
+      await db.tasks.put({ ...row, myDayAt: today, myDayOrderKey: orderKey, hlc, updatedAt: ts });
+      await enqueueOutbox(db, 'tasks', id, hlc);
+      return;
+    }
+
+    // 旧版本写入的行可能没有这两个字段（undefined）：先归一再比较
+    if ((row.myDayAt ?? null) === null && (row.myDayOrderKey ?? null) === null) return;
+    const hlc = clock.next();
+    await db.tasks.put({ ...row, myDayAt: null, myDayOrderKey: null, hlc, updatedAt: ts });
+    await enqueueOutbox(db, 'tasks', id, hlc);
+  });
+}
+
+/**
+ * 我的一天计划区内拖拽排序：只写 myDayOrderKey，不影响任务在原列表的位置。
+ * 不在当天我的一天的行（含旧日期残留）不响应排序。
+ */
+export async function reorderMyDayTask(
+  deps: RepoDeps,
+  id: string,
+  previousKey: string | null,
+  nextKey: string | null,
+): Promise<void> {
+  const { db, clock } = deps;
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const row = await db.tasks.get(id);
+    if (!row || row.deleted === 1 || (row.myDayAt ?? null) === null) return;
+    const orderKey = keyBetween(previousKey, nextKey);
+    if (orderKey === (row.myDayOrderKey ?? null)) return;
+    const hlc = clock.next();
+    await db.tasks.put({ ...row, myDayOrderKey: orderKey, hlc, updatedAt: timestamp(deps) });
     await enqueueOutbox(db, 'tasks', id, hlc);
   });
 }

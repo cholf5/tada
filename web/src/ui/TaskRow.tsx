@@ -13,6 +13,7 @@ import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { listColor } from '../lib/colors';
 import { formatDue, isOverdue } from '../lib/dates';
+import { listDisplayName } from '../lib/listName';
 import { Icon } from './icons';
 import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
 
@@ -44,6 +45,8 @@ export interface TaskRowProps {
   style?: CSSProperties;
   /** 星标切换（仅顶层任务显示按钮；不传就不渲染，子任务不出星标） */
   onToggleStar?: (task: Row) => void;
+  /** 我的一天切换（菜单项；仅未完成顶层任务显示，不传就不渲染；方向由本行按渲染态算好） */
+  onToggleMyDay?: (task: Row, added: boolean) => void;
   onToggle: (task: Row) => void;
   onOpen: (task: Row) => void;
   onRename: (task: Row, title: string) => void;
@@ -66,6 +69,7 @@ export function TaskRow({
   rowRef,
   style,
   onToggleStar,
+  onToggleMyDay,
   onToggle,
   onOpen,
   onRename,
@@ -115,6 +119,8 @@ export function TaskRow({
   };
 
   const overdue = isOverdue(task.dueAt, today);
+  // 我的一天成员判定 = myDayAt 等于今天；昨天的残留值不算「已加入」
+  const inMyDay = task.myDayAt === today;
   // 子任务跟随父任务换列表，不提供单独移动入口
   const moveTargets =
     task.parentId === null ? lists.filter((list) => list.id !== task.listId) : [];
@@ -276,6 +282,20 @@ export function TaskRow({
             >
               {t('task.rename')}
             </button>
+            {/* 我的一天切换只给未完成的顶层任务：子任务不出现在聚合视图（与星标同规则）。
+                方向用渲染态的 inMyDay 现场取反，避免动作与文案在跨午夜时脱节。 */}
+            {onToggleMyDay && task.parentId === null && task.done === 0 ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onToggleMyDay(task, !inMyDay);
+                }}
+              >
+                {inMyDay ? t('task.removeFromMyDay') : t('task.addToMyDay')}
+              </button>
+            ) : null}
             <div className="menu-divider" />
             {moveTargets.length > 0 ? (
               <>
@@ -291,7 +311,7 @@ export function TaskRow({
                     }}
                   >
                     <span className="menu-dot" style={{ background: listColor(list.color) }} />
-                    {list.name}
+                    {listDisplayName(list, t)}
                   </button>
                 ))}
                 <div className="menu-divider" />

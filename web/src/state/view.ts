@@ -1,4 +1,5 @@
 export type View =
+  | { kind: 'myday' }
   | { kind: 'today' }
   | { kind: 'planned' }
   | { kind: 'important' }

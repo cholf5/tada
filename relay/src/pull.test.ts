@@ -148,6 +148,22 @@ describe('mergePullPage 分页', () => {
     expect(change2?.deleted).toBe(false);
     expect((change2 as SeqTaskChange | undefined)?.data?.starred).toBe(true);
   });
+
+  it('任务行缺 my_day 列（D1 未迁移）时按 null 处理，不得把 undefined 漏进响应', () => {
+    // Worker 已更新但还没跑 ALTER TABLE 时，SELECT * 里没有这两列
+    const { my_day_at: _a, my_day_order_key: _b, ...unmigrated } = taskRow(1);
+    const change = mergePullPage([], [], [unmigrated], 0, 10).changes[0];
+    expect(change?.entity).toBe('tasks');
+    expect((change as SeqTaskChange | undefined)?.data?.myDayAt).toBeNull();
+    expect((change as SeqTaskChange | undefined)?.data?.myDayOrderKey).toBeNull();
+
+    const planned = taskRow(2);
+    planned.my_day_at = '2026-11-29';
+    planned.my_day_order_key = 'a0';
+    const change2 = mergePullPage([], [], [planned], 0, 10).changes[0];
+    expect((change2 as SeqTaskChange | undefined)?.data?.myDayAt).toBe('2026-11-29');
+    expect((change2 as SeqTaskChange | undefined)?.data?.myDayOrderKey).toBe('a0');
+  });
 });
 
 describe('随机对拍：分页 drain', () => {

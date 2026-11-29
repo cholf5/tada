@@ -15,7 +15,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { GroupRow, ListRow } from '../db/schema';
+import { TASKS_LIST_ID, type GroupRow, type ListRow } from '../db/schema';
 import { useBranding } from '../hooks/useBranding';
 import { useI18n } from '../hooks/useI18n';
 import { brandIconUrl } from '../lib/branding';
@@ -28,12 +28,45 @@ import { Icon, type IconName } from './icons';
 import { useSortableSensors } from './useSortableSensors';
 
 const NAV: { view: View; labelKey: MessageKey; icon: IconName }[] = [
+  { view: { kind: 'myday' }, labelKey: 'nav.myday', icon: 'sunrise' },
   { view: { kind: 'today' }, labelKey: 'nav.today', icon: 'sun' },
   { view: { kind: 'planned' }, labelKey: 'nav.planned', icon: 'calendar' },
   { view: { kind: 'important' }, labelKey: 'nav.important', icon: 'star' },
   { view: { kind: 'all' }, labelKey: 'nav.all', icon: 'inbox' },
   { view: { kind: 'completed' }, labelKey: 'nav.completed', icon: 'check' },
 ];
+
+/** 内置「任务」列表：固定入口排在导航区末尾（学 MS To Do 的 Tasks），不进用户列表区 */
+const TASKS_NAV_ITEM: { view: View; labelKey: MessageKey; icon: IconName } = {
+  view: { kind: 'list', id: TASKS_LIST_ID },
+  labelKey: 'nav.tasks',
+  icon: 'home',
+};
+
+/** 内置「任务」列表的固定导航项：与 NAV 项同样式，计数为该列表的未完成任务数 */
+function TasksNavItem({
+  active,
+  count,
+  onNavigate,
+}: {
+  active: boolean;
+  count: number;
+  onNavigate: (view: View) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      className={`sidebar-item${active ? ' is-active' : ''}`}
+      aria-current={active ? 'page' : undefined}
+      onClick={() => onNavigate(TASKS_NAV_ITEM.view)}
+    >
+      <Icon name={TASKS_NAV_ITEM.icon} size={18} />
+      <span className="list-name">{t(TASKS_NAV_ITEM.labelKey)}</span>
+      {count > 0 ? <span className="list-count">{count}</span> : null}
+    </button>
+  );
+}
 
 /** 拖拽数据判别：列表项 / 组头（可排序）/ 组容器（只接收列表拖入） */
 type ListDragData = { type: 'list'; groupId: string | null };
@@ -261,6 +294,7 @@ export function Sidebar({
   lists,
   groups,
   counts,
+  mydayCount,
   plannedCount,
   importantCount,
   view,
@@ -277,6 +311,8 @@ export function Sidebar({
   lists: ListRow[];
   groups: GroupRow[];
   counts: Record<string, number>;
+  /** 「我的一天」入口的计数；与 MyDayView 的任务总数同口径 */
+  mydayCount: number;
   /** 「计划内」入口的未完成计数；与 PlannedView 的任务总数同口径 */
   plannedCount: number;
   /** 「重要」入口的未完成星标计数；与 ImportantView 的任务总数同口径 */
@@ -304,8 +340,13 @@ export function Sidebar({
   const draggedRef = useRef(false);
   const branding = useBranding();
 
+  // 内置「任务」列表不进用户列表区（它在导航区有自己的固定入口）
+  const userLists = useMemo(
+    () => lists.filter((list) => list.id !== TASKS_LIST_ID),
+    [lists],
+  );
   // 分节是纯计算：未分组在上、分组在下，悬空 groupId 兜底为未分组
-  const sections = useMemo(() => groupSidebarLists(lists, groups), [lists, groups]);
+  const sections = useMemo(() => groupSidebarLists(userLists, groups), [userLists, groups]);
 
   // 折叠状态只存本机
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => readCollapsedGroupIds());
@@ -416,14 +457,20 @@ export function Sidebar({
 
       <nav className="sidebar-nav">
         {NAV.map((item) => {
-          const active = view.kind === item.view.kind;
-          // 导航项只有「计划内」「重要」带计数；为 0 时不显示，与列表项口径一致
+          // 「任务」是 list 视图，命中判断必须比对 id，不能只看 kind
+          const active =
+            item.view.kind === 'list'
+              ? view.kind === 'list' && view.id === item.view.id
+              : view.kind === item.view.kind;
+          // 导航项只有「我的一天」「计划内」「重要」带计数；为 0 时不显示，与列表项口径一致
           const count =
-            item.view.kind === 'planned'
-              ? plannedCount
-              : item.view.kind === 'important'
-                ? importantCount
-                : undefined;
+            item.view.kind === 'myday'
+              ? mydayCount
+              : item.view.kind === 'planned'
+                ? plannedCount
+                : item.view.kind === 'important'
+                  ? importantCount
+                  : undefined;
           return (
             <button
               key={item.labelKey}
@@ -440,6 +487,11 @@ export function Sidebar({
             </button>
           );
         })}
+        <TasksNavItem
+          active={view.kind === 'list' && view.id === TASKS_LIST_ID}
+          count={counts[TASKS_LIST_ID] ?? 0}
+          onNavigate={onNavigate}
+        />
       </nav>
 
       <div className="divider" />

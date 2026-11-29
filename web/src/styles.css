@@ -644,6 +644,19 @@ button.sync-badge:hover {
   background: var(--surface);
 }
 
+/* 内置「任务」列表的静态标题：占位与 list-title-input 一致，但不可编辑 */
+.list-title-static {
+  flex: 1;
+  min-width: 90px;
+  max-width: 460px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  color: var(--text);
+  font-size: clamp(20px, 2.8vw, 25px);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
 .header-actions {
   position: relative;
   display: flex;
@@ -991,6 +1004,15 @@ button.sync-badge:hover {
   fill: currentColor;
 }
 
+/* 我的一天按钮（详情头部）：已加入时高亮为强调色，描边日出加填充 */
+.myday-btn.is-active {
+  color: var(--accent);
+}
+
+.myday-btn.is-active svg {
+  fill: var(--accent-soft);
+}
+
 .task-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -1084,6 +1106,11 @@ button.sync-badge:hover {
 
 .group {
   margin-bottom: 24px;
+}
+
+/* 我的一天：自动区（今天截止）与上方计划区之间的额外间隔 */
+.myday-auto {
+  margin-top: 18px;
 }
 
 .group-title {

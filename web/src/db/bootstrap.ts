@@ -1,6 +1,7 @@
 import { detectDeviceName } from '../lib/device';
 import { hlcDeviceId, newId } from '../lib/ids';
 import { getMeta, setMeta, type TadaDb } from '../db/schema';
+import { ensureTasksList } from './repo';
 import { openWithTimeout } from './open';
 import { createPersistentClock, type PersistentClock } from '../sync/clock';
 
@@ -84,6 +85,9 @@ export async function bootstrap(db: TadaDb): Promise<BootResult> {
     initialHlc: lastHlc,
     persist,
   });
+
+  // 内置「任务」列表：缺了就补（幂等），我的一天里直接新建的任务落在这里
+  await ensureTasksList(db, clock);
 
   return { db, deviceId, deviceName, clock, token };
 }
