@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   pushBodySchema,
+  type CreatePairingCodeResponse,
   type PairResponse,
   type PullResponse,
   type PushResponse,
@@ -33,6 +34,7 @@ import {
   DEVICE_TOUCH_INTERVAL_MS,
   applyPush,
   consumePairingCode,
+  createPairingCode,
   findDeviceByTokenHash,
   pullPage,
   sha256Hex,
@@ -102,6 +104,12 @@ export default {
         const device = await authenticate(req, env);
         if (!device) return json({ error: 'unauthorized' }, 401, cors);
         return await handlePull(url, env, cors);
+      }
+
+      if (url.pathname === '/api/v1/pairing-codes' && req.method === 'POST') {
+        const device = await authenticate(req, env);
+        if (!device) return json({ error: 'unauthorized' }, 401, cors);
+        return await handleCreatePairingCode(env, cors);
       }
 
       if (url.pathname === '/api/branding' && req.method === 'GET') {
@@ -176,6 +184,22 @@ async function handlePair(req: Request, env: Env, cors: Record<string, string>):
   }
 
   const body: PairResponse = { token: outcome.token };
+  return json(body, 200, cors);
+}
+
+/**
+ * 由已配对设备生成一个一次性配对码（设置页「添加新设备」）。
+ * 无请求体；信任模型就是「已配对的设备都属于同一个人」。
+ */
+async function handleCreatePairingCode(
+  env: Env,
+  cors: Record<string, string>,
+): Promise<Response> {
+  const outcome = await createPairingCode(env.DB, new Date().toISOString());
+  const body: CreatePairingCodeResponse = {
+    code: outcome.code,
+    expiresAt: outcome.expiresAt,
+  };
   return json(body, 200, cors);
 }
 

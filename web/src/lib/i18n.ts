@@ -166,6 +166,8 @@ const zh = {
     '不合法数据 {count} 条，已跳过。数据仍保留在本地，修正后会重新同步。',
   'settings.clearQuarantine': '清除提示',
   'settings.cursor': '同步游标',
+  'settings.addDevice': '添加新设备',
+  'settings.addDeviceHint': '生成一次性配对码：手机扫码，或把链接发到另一台电脑。',
   'settings.pairingFootnote':
     '配对码由中继一次性签发，10 分钟内有效。不连接也可以正常使用，数据只保存在本机。',
   'settings.syncNow': '立即同步',
@@ -189,6 +191,17 @@ const zh = {
   'pairing.failed': '连接失败，请重试',
   'pairing.connecting': '正在连接…',
   'pairing.connect': '连接中继',
+  'pairing.mint': '生成配对二维码',
+  'pairing.minting': '生成中…',
+  'pairing.qrAlt': '配对二维码',
+  'pairing.link': '配对链接',
+  'pairing.copyLink': '复制链接',
+  'pairing.linkCopied': '已复制',
+  'pairing.copyFailed': '复制失败，请手动选择链接复制',
+  'pairing.regenerate': '重新生成',
+  'pairing.qrExpires': '有效期至 {time}，只能用一次。链接只发给你自己的设备。',
+  'pairing.mintFailed': '生成配对码失败，请重试',
+  'pairing.mintUnauthorized': '凭证已失效，请先在这台设备重新配对',
 
   /* 实例品牌 */
   'branding.title': '实例品牌',
@@ -429,6 +442,9 @@ const en: Record<MessageKey, string> = {
     'Invalid records: {count}. They were skipped but stay on this device, and sync again once fixed.',
   'settings.clearQuarantine': 'Dismiss',
   'settings.cursor': 'Sync cursor',
+  'settings.addDevice': 'Add a device',
+  'settings.addDeviceHint':
+    'Create a one-time pairing code: scan it with your phone or send the link to your other computer.',
   'settings.pairingFootnote':
     'The relay issues a one-time pairing code valid for 10 minutes. The app works fine without a relay, with data kept on this device only.',
   'settings.syncNow': 'Sync now',
@@ -452,6 +468,17 @@ const en: Record<MessageKey, string> = {
   'pairing.failed': 'Connection failed, try again',
   'pairing.connecting': 'Connecting…',
   'pairing.connect': 'Connect relay',
+  'pairing.mint': 'Generate pairing QR code',
+  'pairing.minting': 'Generating…',
+  'pairing.qrAlt': 'Pairing QR code',
+  'pairing.link': 'Pairing link',
+  'pairing.copyLink': 'Copy link',
+  'pairing.linkCopied': 'Copied',
+  'pairing.copyFailed': 'Copy failed; select the link and copy it manually',
+  'pairing.regenerate': 'Regenerate',
+  'pairing.qrExpires': 'Valid until {time}, one-time use. Only send the link to your own devices.',
+  'pairing.mintFailed': 'Could not create a pairing code, try again',
+  'pairing.mintUnauthorized': 'Your session has expired; pair this device again first',
 
   /* 实例品牌 */
   'branding.title': 'Instance branding',

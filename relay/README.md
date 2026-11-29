@@ -7,6 +7,7 @@ Cloudflare Worker + D1。前端（`web/dist`）和 API 同源部署在同一个 
 | 方法 | 路径 | 鉴权 | 说明 |
 |---|---|---|---|
 | POST | `/api/v1/pair` | 配对码 | 一次性码换长期 token |
+| POST | `/api/v1/pairing-codes` | Bearer token | 已配对设备生成一个新的一次性配对码（无请求体） |
 | POST | `/api/v1/sync/push` | Bearer token | 上传本地改动 |
 | GET | `/api/v1/sync/pull?since=N&limit=500` | Bearer token | 按游标增量拉取 |
 | GET | `/api/health` | 无 | 健康检查 |
@@ -107,6 +108,10 @@ npm run deploy     # 构建前端 + 部署 Worker
   填实际的前端来源（例如 `https://todo.example.com`），否则跨源请求会被浏览器拒绝。
 
 ## 配对一台设备
+
+**后续设备不用终端**：在任意一台已配对设备上打开「设置 → 中继 → 添加新设备」，
+生成二维码/链接给新设备即可（走 `POST /api/v1/pairing-codes`）。
+下面的终端流程只用于**第一台设备**和「所有设备都丢失」后的恢复：
 
 ```bash
 npm run pair

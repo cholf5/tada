@@ -1596,6 +1596,54 @@ button.sync-badge:hover {
   margin: 12px 0 0;
 }
 
+/* 添加新设备：二维码与配对链接 */
+.pair-code-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* 二维码永远是黑字白底：深色主题下也保证扫码对比度 */
+.pair-code-body > svg {
+  flex: 0 0 auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.pair-code-info {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pair-code-link-row {
+  display: flex;
+  gap: 8px;
+}
+
+.pair-code-link-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  outline: none;
+}
+
+.pair-code-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 /* ------------------------------------------------------------------ *
  * 连接中继表单与启动页
  * ------------------------------------------------------------------ */

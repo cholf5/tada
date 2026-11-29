@@ -4,6 +4,7 @@ import {
   DEVICE_TOUCH_INTERVAL_MS,
   applyPush,
   consumePairingCode,
+  createPairingCode,
   findDeviceByTokenHash,
   pullPage,
   sha256Hex,
@@ -520,5 +521,62 @@ describe('配对与鉴权（真实 SQL）', () => {
     const later = new Date(Date.parse(NOW) + DEVICE_TOUCH_INTERVAL_MS + 1).toISOString();
     expect(await touchDeviceIfStale(db, found.id, later)).toBe(true);
     expect((await getDevice(db, found.id))?.last_seen_at).toBe(later);
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * createPairingCode：已配对设备生成一次性码
+ * ------------------------------------------------------------------ */
+
+describe('生成配对码（真实 SQL）', () => {
+  const NOW = '2026-11-27T00:00:00.000Z';
+  const NOW_LATER = '2026-11-27T00:00:01.000Z';
+  const TEN_MIN_LATER = '2026-11-27T00:10:00.000Z';
+
+  async function insertCode(db: D1Like, code: string, expiresAt: string): Promise<void> {
+    await db
+      .prepare(`INSERT INTO pairing_codes (code, expires_at) VALUES (?1, ?2)`)
+      .bind(code, expiresAt)
+      .run();
+  }
+
+  it('生成 10 位大写十六进制码，10 分钟后过期，未使用', async () => {
+    const db = makeDb();
+
+    const issued = await createPairingCode(db, NOW);
+
+    expect(issued.code).toMatch(/^[0-9A-F]{10}$/);
+    expect(issued.expiresAt).toBe(TEN_MIN_LATER);
+
+    const row = await getCode(db, issued.code);
+    expect(row?.expires_at).toBe(TEN_MIN_LATER);
+    expect(row?.used_at).toBeNull();
+  });
+
+  it('连续生成得到不同的码，各自都能消费', async () => {
+    const db = makeDb();
+
+    const first = await createPairingCode(db, NOW);
+    const second = await createPairingCode(db, NOW);
+    expect(first.code).not.toBe(second.code);
+
+    const outcome = await consumePairingCode(db, second.code, '第二台', NOW);
+    expect(outcome).not.toBeNull();
+    expect(await count(db, 'devices')).toBe(1);
+    expect((await getCode(db, second.code))?.used_at).toBe(NOW);
+
+    // 第一个码不受影响，仍可消费
+    expect(await consumePairingCode(db, first.code, '第一台', NOW_LATER)).not.toBeNull();
+    expect(await count(db, 'devices')).toBe(2);
+  });
+
+  it('生成时顺手清理过期超过一天的旧码', async () => {
+    const db = makeDb();
+    await insertCode(db, 'OLDC0DE123', '2026-11-25T00:00:00.000Z');
+
+    const issued = await createPairingCode(db, NOW);
+
+    expect(await getCode(db, 'OLDC0DE123')).toBeNull();
+    expect(await getCode(db, issued.code)).not.toBeNull();
   });
 });

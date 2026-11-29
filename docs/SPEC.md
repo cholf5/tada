@@ -26,7 +26,7 @@
 - 响应式：手机优先，桌面双栏
 - 外观：跟随系统自动切换，或手动选择日间 / 夜间（只影响本机）
 - 语言：中文 / English，默认跟随浏览器语言，也可手动选择（只影响本机）
-- 设置：中继连接（配对码）、设备名、上次同步时间、立即同步、解除配对、外观、语言、本地数据持久化状态与导出备份
+- 设置：中继连接（配对码）、添加新设备（生成配对二维码/链接）、设备名、上次同步时间、立即同步、解除配对、外观、语言、本地数据持久化状态与导出备份
 
 ### 不做
 
@@ -145,6 +145,7 @@ quarantine     // 被服务端 4xx 永久拒绝、已跳过同步的毒丸条目
 - 中继是可选的传输层：不连接时应用照常启动、读写本地库，只是没有跨端同步
 - 设置页「中继」一栏未连接时显示配对码 + 设备名表单（设备名默认从 UA 推断，可改）
 - `POST /api/v1/pair` → 存 token → 全量 pull
+- 已配对设备可经 `POST /api/v1/pairing-codes`（带 token）生成新的一次性配对码；设置页「添加新设备」展示二维码与配对链接（`https://<实例>/pair?code=…`），手机扫码或电脑点链接即自动预填码并跳到设置页
 - 所有请求带 `Authorization: Bearer <token>`
 - 401 → 清 token，本地继续可用，设置里提示「凭证失效，请重新配对」
 - 解除配对只清 token；本地数据与 outbox 保留，重新配对后补推
@@ -228,16 +229,13 @@ UI 组件测试不强制。
 # 终端 A
 cd <repo>
 cp relay/wrangler.toml.example relay/wrangler.toml   # 首次
-npm run db:init:local -w @tada/relay
-npx wrangler d1 execute tada --local --config relay/wrangler.toml --command \
-  "INSERT INTO pairing_codes (code, expires_at) VALUES ('AAAA111111', strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))"
-npm run dev:relay          # 127.0.0.1:8787
+npm run dev:relay          # 127.0.0.1:8787；启动时自动建表并播种开发配对码
 
 # 终端 B
 npm run dev:web            # 127.0.0.1:5173，/api 代理到 8787
 ```
 
-打开 5173 即可使用（默认仅本机）；在 设置 → 中继 里用配对码 `AAAA111111` 连接后测多端同步。
+打开 5173 即可使用（默认仅本机）。开发配对码固定为 `AAAA111111`（每次启动 `dev:relay` 自动刷新有效期），直接打开 <http://localhost:5173/pair?code=AAAA111111> 即可预填配对；多端同步在 设置 → 中继 连接后生效。
 
 ## 验收
 

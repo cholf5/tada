@@ -188,6 +188,14 @@ export interface PairingOutcome {
   token: string;
 }
 
+export interface PairingCodeIssued {
+  code: string;
+  expiresAt: string;
+}
+
+/** 配对码有效期：10 分钟，一次性。 */
+const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
+
 /** 过期超过一天的配对码在下次配对时顺手清理，避免表无限增长。 */
 const PAIRING_CODE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -245,6 +253,49 @@ export async function consumePairingCode(
   }
 
   return { token };
+}
+
+/** 生成 10 位大写十六进制码（40 bit），与 npm run pair 脚本的格式一致。 */
+function randomPairingCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(5));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+/**
+ * 由已配对设备（持有有效 token）生成一个一次性配对码。
+ *
+ * INSERT 与过期清理在同一个 batch（事务）里；码是 40 bit 随机值，
+ * 极小概率撞上未消费的同码，撞了就换一个重试。
+ */
+export async function createPairingCode(
+  db: D1Like,
+  now: string,
+): Promise<PairingCodeIssued> {
+  const cleanupCutoff = new Date(
+    Date.parse(now) - PAIRING_CODE_RETENTION_MS,
+  ).toISOString();
+  const expiresAt = new Date(Date.parse(now) + PAIRING_CODE_TTL_MS).toISOString();
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const code = randomPairingCode();
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO pairing_codes (code, expires_at) VALUES (?1, ?2)`,
+          )
+          .bind(code, expiresAt),
+        db
+          .prepare(`DELETE FROM pairing_codes WHERE expires_at < ?1`)
+          .bind(cleanupCutoff),
+      ]);
+      return { code, expiresAt };
+    } catch {
+      // 主键冲突：几乎不可能，重试换码
+    }
+  }
+
+  throw new Error('生成配对码失败：连续随机撞码');
 }
 
 /* ------------------------------------------------------------------ *

@@ -1,4 +1,5 @@
 import type {
+  CreatePairingCodeResponse,
   PairRequest,
   PairResponse,
   PullResponse,
@@ -88,6 +89,17 @@ export async function pairDevice(
     body: JSON.stringify(body),
   });
   return res.token;
+}
+
+/**
+ * 已配对设备生成一个一次性配对码（设置页「添加新设备」）。
+ * 401 表示凭证失效，调用方按重新配对处理。
+ */
+export async function createPairingCode(token: string, baseUrl = ''): Promise<CreatePairingCodeResponse> {
+  return call<CreatePairingCodeResponse>(`${baseUrl}/api/v1/pairing-codes`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+  });
 }
 
 /* ------------------------------------------------------------------ *

@@ -32,3 +32,9 @@ export interface PairRequest {
 export interface PairResponse {
   token: string;
 }
+
+/** 已配对设备生成一个一次性配对码。请求无 body。 */
+export interface CreatePairingCodeResponse {
+  code: string;
+  expiresAt: string;
+}

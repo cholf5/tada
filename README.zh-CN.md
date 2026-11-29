@@ -51,13 +51,10 @@ npm run dev:web
 
 ```bash
 cp relay/wrangler.toml.example relay/wrangler.toml   # 首次
-npm run db:init:local                  # 本地 D1 建表，只需一次
-npx wrangler d1 execute tada --local --config relay/wrangler.toml --command \
-  "INSERT INTO pairing_codes (code, expires_at) VALUES ('AAAA111111', strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))"
-npm run dev:relay                      # 127.0.0.1:8787
+npm run dev:relay                      # 127.0.0.1:8787；启动时自动建表并播种开发配对码
 ```
 
-然后在「设置 → 中继」里填入配对码 `AAAA111111`。Vite 已经把 `/api` 代理到 8787。
+然后打开 <http://localhost:5173/pair?code=AAAA111111>，配对码已自动填好并跳到设置页（Vite 已经把 `/api` 代理到 8787）。
 
 ## 它是怎么工作的
 
@@ -123,7 +120,7 @@ npm run pair                  # 执行打印出的 wrangler 命令，然后在�
 
 - 部署结果是一个 `https://tada-relay.<子域>.workers.dev` 地址：前端、API、PWA manifest 都在上面，自带 HTTPS；不需要 GitHub Pages、服务器或证书。
 - `APP_ORIGIN` 只在前后端不同源时（例如前端放在 GitHub Pages）才需要填；Worker 同源托管时保留占位值即可。
-- 配对码 10 分钟内有效、只能用一次；每台设备单独生成。
+- 配对码 10 分钟内有效、只能用一次。第一台设备走终端（`npm run pair`）；后续设备在已配对设备的「设置 → 中继 → 添加新设备」里扫码或发链接即可，不用终端。
 - 升级：`git pull && npm install && npm run db:init && npm run deploy`。
 
 <details>

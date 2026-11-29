@@ -6,6 +6,7 @@ import { useBranding } from './hooks/useBranding';
 import { useI18n } from './hooks/useI18n';
 import { initBranding } from './lib/branding';
 import type { MessageKey } from './lib/i18n';
+import { clearPairCodeFromUrl, readPairCodeFromUrl } from './lib/pairLink';
 import { requestPersistentStorage, type PersistStatus } from './lib/storage';
 import { createHttpTransport, pairDevice } from './sync/api';
 import { SyncEngine, type SyncSnapshot } from './sync/engine';
@@ -25,12 +26,16 @@ export default function App() {
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [sync, setSync] = useState<SyncSnapshot>({ status: 'unpaired', lastError: null });
   const [storageStatus, setStorageStatus] = useState<PersistStatus>('unsupported');
+  // 配对链接（/pair?code=…）：启动读一次，随后把码从地址栏清掉
+  const [initialPairCode] = useState(() => readPairCodeFromUrl());
   const initRef = useRef(false);
   const branding = useBranding();
 
   useEffect(() => {
     if (initRef.current) return;
     initRef.current = true;
+
+    clearPairCodeFromUrl();
 
     // 品牌与数据库 bootstrap 并行，不阻塞启动
     void initBranding();
@@ -119,6 +124,7 @@ export default function App() {
       connected={token !== null}
       notice={notice ? t(notice) : null}
       storageStatus={storageStatus}
+      initialPairCode={initialPairCode}
       onPair={handlePair}
       onUnpair={() => {
         void handleUnpair();

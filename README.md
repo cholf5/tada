@@ -51,13 +51,10 @@ To try multi-device sync, start a local relay as well:
 
 ```bash
 cp relay/wrangler.toml.example relay/wrangler.toml   # first time only
-npm run db:init:local                  # create local D1 tables, once
-npx wrangler d1 execute tada --local --config relay/wrangler.toml --command \
-  "INSERT INTO pairing_codes (code, expires_at) VALUES ('AAAA111111', strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))"
-npm run dev:relay                      # 127.0.0.1:8787
+npm run dev:relay                      # 127.0.0.1:8787; creates local D1 tables and seeds a dev pairing code on startup
 ```
 
-Then enter the pairing code `AAAA111111` under Settings → Relay. Vite already proxies `/api` to 8787.
+Then open <http://localhost:5173/pair?code=AAAA111111> — the code is pre-filled and Settings opens for you (Vite already proxies `/api` to 8787).
 
 ## How it works
 
@@ -124,7 +121,7 @@ npm run pair                  # run the printed wrangler command, then enter the
 
 - The result is a `https://tada-relay.<subdomain>.workers.dev` address: frontend, API and PWA manifest all live there, HTTPS included. No GitHub Pages, server or certificate needed.
 - `APP_ORIGIN` only needs a value when the frontend and backend are on different origins (for example the frontend on GitHub Pages); keep the placeholder when the Worker serves both.
-- Pairing codes stay valid for 10 minutes and work once; generate one per device.
+- Pairing codes stay valid for 10 minutes and work once. The first device pairs via the terminal (`npm run pair`); every later device pairs by scanning the QR code or opening the link from **Settings → Relay → Add a device** on an already-paired device — no terminal needed.
 - Upgrade: `git pull && npm install && npm run db:init && npm run deploy`.
 
 <details>

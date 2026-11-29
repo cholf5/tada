@@ -30,6 +30,7 @@ export function Workspace({
   connected,
   notice,
   storageStatus,
+  initialPairCode,
   onPair,
   onUnpair,
 }: {
@@ -41,6 +42,8 @@ export function Workspace({
   connected: boolean;
   notice: string | null;
   storageStatus: PersistStatus;
+  /** 配对链接（/pair?code=…）里的码；存在时直接打开设置页预填 */
+  initialPairCode?: string | null;
   onPair: (code: string, deviceName: string) => Promise<void>;
   onUnpair: () => void;
 }) {
@@ -61,7 +64,9 @@ export function Workspace({
       return result;
     }, [db]) ?? {};
 
-  const [view, setView] = useState<View>({ kind: 'today' });
+  const [view, setView] = useState<View>(
+    initialPairCode ? { kind: 'settings' } : { kind: 'today' },
+  );
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -181,6 +186,7 @@ export function Workspace({
           connected={connected}
           notice={notice}
           storageStatus={storageStatus}
+          initialPairCode={initialPairCode}
           onPair={onPair}
           onUnpair={onUnpair}
         />

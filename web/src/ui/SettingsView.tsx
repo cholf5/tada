@@ -15,6 +15,7 @@ import type { PersistStatus } from '../lib/storage';
 import { readStoredThemeMode, setThemeMode, type ThemeMode } from '../lib/theme';
 import type { SyncEngine, SyncSnapshot } from '../sync/engine';
 import { BrandingCard } from './BrandingCard';
+import { PairCodePanel } from './PairCodePanel';
 import { PairingForm } from './PairingForm';
 import { SyncBadge } from './SyncBadge';
 
@@ -39,6 +40,7 @@ export function SettingsView({
   connected,
   notice,
   storageStatus,
+  initialPairCode,
   onPair,
   onUnpair,
 }: {
@@ -49,6 +51,8 @@ export function SettingsView({
   connected: boolean;
   notice: string | null;
   storageStatus: PersistStatus;
+  /** 配对链接（/pair?code=…）里的码，未配对时预填进表单 */
+  initialPairCode?: string | null;
   onPair: (code: string, deviceName: string) => Promise<void>;
   onUnpair: () => void;
 }) {
@@ -312,10 +316,16 @@ export function SettingsView({
               <div className="setting-label">{t('settings.cursor')}</div>
               <div className="setting-value">{lastSeq}</div>
             </div>
+
+            {token ? <PairCodePanel token={token} /> : null}
           </>
         ) : (
           <div className="relay-form-wrap">
-            <PairingForm initialDeviceName={storedName} onPair={onPair} />
+            <PairingForm
+              initialDeviceName={storedName}
+              initialCode={initialPairCode}
+              onPair={onPair}
+            />
             <p className="settings-footnote relay-footnote">
               {t('settings.pairingFootnote')}
             </p>

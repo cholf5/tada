@@ -236,6 +236,46 @@ describe('HTTP + 真实 SQLite 的同步闭环', () => {
     expect(devices.results?.map((device) => device.name)).toEqual(['第一台']);
   });
 
+  it('已配对设备生成新配对码，新码能配出第二台设备', async () => {
+    await insertCode(CODE_A);
+    const tokenA = await pair(CODE_A, '设备 A');
+
+    // 未带 token 不能生成；GET 方法落到通用 404
+    expect((await http('/api/v1/pairing-codes', { method: 'POST' })).status).toBe(401);
+    expect((await http('/api/v1/pairing-codes')).status).toBe(404);
+
+    // 设备 A 生成码
+    const minted = await http('/api/v1/pairing-codes', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokenA}` },
+    });
+    expect(minted.status).toBe(200);
+    const mintedBody = (await minted.json()) as { code: string; expiresAt: string };
+    expect(mintedBody.code).toMatch(/^[0-9A-F]{10}$/);
+    expect(mintedBody.expiresAt).toBeTruthy();
+
+    // 新码配出设备 B，B 能 pull 到 A 推的数据
+    const tokenB = await pair(mintedBody.code, '设备 B');
+    await push(tokenA, [listChange({ hlc: h(1000), name: '清单' })]);
+    const pulled = await pull(tokenB, 0);
+    expect(pulled.changes.map((change) => change.hlc)).toEqual([h(1000)]);
+  });
+
+  it('撤销的设备不能再生成配对码', async () => {
+    await insertCode(CODE_A);
+    const token = await pair(CODE_A, '要撤销的设备');
+    await d1
+      .prepare(`UPDATE devices SET revoked_at = ?1 WHERE name = ?2`)
+      .bind('2026-01-01T00:30:00.000Z', '要撤销的设备')
+      .run();
+
+    const res = await http('/api/v1/pairing-codes', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(401);
+  });
+
   it('分页通过 HTTP 正确返回 hasMore / nextSince', async () => {
     await insertCode(CODE_A);
     const token = await pair(CODE_A, '分页设备');

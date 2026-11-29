@@ -5,13 +5,16 @@ import { ApiError, UnauthorizedError } from '../sync/api';
 /** 设置页里的「连接中继」表单。不连接中继时应用照常本地使用。 */
 export function PairingForm({
   initialDeviceName,
+  initialCode,
   onPair,
 }: {
   initialDeviceName: string;
+  /** 从配对链接（/pair?code=…）带进来的码，进页面即预填 */
+  initialCode?: string | null;
   onPair: (code: string, deviceName: string) => Promise<void>;
 }) {
   const { t } = useI18n();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode ?? '');
   const [deviceName, setDeviceName] = useState(initialDeviceName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
