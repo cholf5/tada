@@ -115,10 +115,10 @@ describe('markdownIndent（Tab 缩进 / Shift+Tab 反缩进）', () => {
     expectCaret(markdownIndent('- a', 3, 3, true), '- a', 3);
   });
 
-  it('多行选区整体缩进，选区覆盖处理后的整段', () => {
+  it('多行选区整体缩进，选区扩展为覆盖处理后的整块', () => {
     const edit = markdownIndent('- a\n- b', 0, 7, false);
     expect(edit.value).toBe('  - a\n  - b');
-    expect(edit.selectionStart).toBe(2);
+    expect(edit.selectionStart).toBe(0);
     expect(edit.selectionEnd).toBe(11);
   });
 
@@ -136,7 +136,7 @@ describe('markdownIndent（Tab 缩进 / Shift+Tab 反缩进）', () => {
     expect(edit.selectionEnd).toBe(6);
   });
 
-  it('多行选区里光标前后的坐标各自平移', () => {
+  it('选区含行尾换行但未进入下一行时，坐标随内容平移', () => {
     const edit = markdownIndent('aaa\nbbb\nccc', 5, 8, false);
     expect(edit.value).toBe('aaa\n  bbb\nccc');
     expect(edit.selectionStart).toBe(7);
@@ -146,7 +146,7 @@ describe('markdownIndent（Tab 缩进 / Shift+Tab 反缩进）', () => {
   it('空行不缩进', () => {
     const edit = markdownIndent('a\n\nb', 0, 4, false);
     expect(edit.value).toBe('  a\n\n  b');
-    expect(edit.selectionStart).toBe(2);
+    expect(edit.selectionStart).toBe(0);
     expect(edit.selectionEnd).toBe(8);
   });
 
@@ -155,5 +155,56 @@ describe('markdownIndent（Tab 缩进 / Shift+Tab 反缩进）', () => {
     expect(edit.value).toBe('  - a\n- b');
     expect(edit.selectionStart).toBe(4);
     expect(edit.selectionEnd).toBe(6);
+  });
+});
+
+describe('有序列表缩进重编号', () => {
+  it('Tab：嵌套新列表从 1 开始，外层两端接续编号不留断号', () => {
+    const edit = markdownIndent('1. a\n2. b\n3. c', 8, 8, false);
+    expect(edit.value).toBe('1. a\n  1. b\n2. c');
+    expect(edit.selectionStart).toBe(10);
+    expect(edit.selectionEnd).toBe(10);
+  });
+
+  it('Tab：单项列表缩进后序号重置为 1', () => {
+    const edit = markdownIndent('5. x', 4, 4, false);
+    expect(edit.value).toBe('  1. x');
+    expect(edit.selectionStart).toBe(6);
+    expect(edit.selectionEnd).toBe(6);
+  });
+
+  it('Shift+Tab：回到外层接续外层序号，内层剩余成员重新从 1 编', () => {
+    const edit = markdownIndent('1. a\n  1. b\n  2. c', 11, 11, true);
+    expect(edit.value).toBe('1. a\n2. b\n  1. c');
+    expect(edit.selectionStart).toBe(9);
+    expect(edit.selectionEnd).toBe(9);
+  });
+
+  it('Shift+Tab：外层序号与内层剩余成员都接续', () => {
+    const edit = markdownIndent('1. a\n  1. b\n  2. c', 17, 17, true);
+    expect(edit.value).toBe('1. a\n  1. b\n2. c');
+    expect(edit.selectionStart).toBe(15);
+    expect(edit.selectionEnd).toBe(15);
+  });
+
+  it('空行不打断外层列表的重编号（GFM 松散列表）', () => {
+    const edit = markdownIndent('1. a\n\n2. b', 10, 10, false);
+    expect(edit.value).toBe('1. a\n\n  1. b');
+    expect(edit.selectionStart).toBe(12);
+    expect(edit.selectionEnd).toBe(12);
+  });
+
+  it('同缩进无序列表打断有序列表，不跨它重编号', () => {
+    const edit = markdownIndent('1. a\n- b\n2. c', 12, 12, false);
+    expect(edit.value).toBe('1. a\n- b\n  1. c');
+    expect(edit.selectionStart).toBe(14);
+    expect(edit.selectionEnd).toBe(14);
+  });
+
+  it('子列表行透明：缩进项加入既有同层级列表并接续编号', () => {
+    const edit = markdownIndent('1. a\n  9. x\n2. b', 15, 15, false);
+    expect(edit.value).toBe('1. a\n  1. x\n  2. b');
+    expect(edit.selectionStart).toBe(17);
+    expect(edit.selectionEnd).toBe(17);
   });
 });

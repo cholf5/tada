@@ -111,9 +111,70 @@ export function markdownListEnter(
   return { value: nextValue, selectionStart: caretNext, selectionEnd: caretNext };
 }
 
+type RunLineVerdict = 'member' | 'skip' | 'stop';
+
+/** 判断某行对「indent 层级的有序列表扫描」意味着什么 */
+function classifyRunLine(line: string, indent: string): RunLineVerdict {
+  if (line.trim() === '') return 'skip'; // 空行不打断（GFM 松散列表）
+  const match = LIST_PATTERN.exec(line);
+  if (!match) return 'stop'; // 普通段落打断列表
+  const lineIndent = match[1] ?? '';
+  if (lineIndent === indent) {
+    // 同缩进：有序行是成员；无序行是另一种列表，打断
+    return /^\d/.test(match[2] ?? '') ? 'member' : 'stop';
+  }
+  // 更深的行属于子列表或条目的延续内容，透明；更浅的非空行打断
+  return lineIndent.length > indent.length ? 'skip' : 'stop';
+}
+
+/** 收集与 anchorIdx 行同缩进的有序成员（不含该行本身），按文档顺序返回 */
+function collectOrderedRun(lines: string[], anchorIdx: number, indent: string): number[] {
+  const members: number[] = [];
+  for (let i = anchorIdx - 1; i >= 0; i--) {
+    const verdict = classifyRunLine(lines[i] ?? '', indent);
+    if (verdict === 'member') members.push(i);
+    else if (verdict === 'stop') break;
+  }
+  for (let i = anchorIdx + 1; i < lines.length; i++) {
+    const verdict = classifyRunLine(lines[i] ?? '', indent);
+    if (verdict === 'member') members.push(i);
+    else if (verdict === 'stop') break;
+  }
+  return members.sort((a, b) => a - b);
+}
+
+/** 把成员行按文档顺序重编为 1..N，保留分隔符 / 空白 / 勾选框 */
+function renumberMembers(lines: string[], members: number[]): void {
+  members.forEach((idx, pos) => {
+    const line = lines[idx] ?? '';
+    const match = LIST_PATTERN.exec(line);
+    if (!match) return;
+    const [full, indent, marker, sep, checkbox] = match;
+    const delim = (marker ?? '').endsWith('.') ? '.' : ')';
+    lines[idx] = `${indent ?? ''}${pos + 1}${delim}${sep ?? ''}${checkbox ?? ''}${line.slice(full.length)}`;
+  });
+}
+
+/** 锚点行进入的（当前缩进）列表：含锚点行，整体重编为 1..N */
+function renumberRun(lines: string[], anchorIdx: number): void {
+  const anchor = matchListLine(lines[anchorIdx] ?? '');
+  if (!anchor) return;
+  renumberMembers(lines, [...collectOrderedRun(lines, anchorIdx, anchor.indent), anchorIdx]);
+}
+
+/** 锚点行离开的（原缩进）列表：锚点行视为已移走，剩余成员接续编号 */
+function renumberRunAround(lines: string[], anchorIdx: number, indent: string): void {
+  const members = collectOrderedRun(lines, anchorIdx, indent);
+  if (members.length > 0) renumberMembers(lines, members);
+}
+
 /**
  * Tab 缩进 / Shift+Tab 反缩进：作用于光标所在行，或选区相交的各行
  * （选区恰好止于某行行首时不含该行）。缩进跳过空行，避免制造尾随空白。
+ *
+ * 有序列表行移动层级时，新旧两个层级都接续重编号：
+ * - 进入的列表（含锚点行）从 1 连续编号，嵌套列表重新开始；
+ * - 离开的列表（不含锚点行）剩余成员接续编号，外层不留断号。
  * 始终返回编辑结果（无变化时原样返回），由调用方决定是否拦截。
  */
 export function markdownIndent(
@@ -122,51 +183,98 @@ export function markdownIndent(
   selectionEnd: number,
   dedent: boolean,
 ): TextareaEdit {
-  const firstStart = lineStartOf(value, selectionStart);
-  // 选区包含末字符所在行；无选区时只处理光标所在行
-  let lastStart =
-    selectionEnd > selectionStart ? lineStartOf(value, selectionEnd - 1) : firstStart;
-  // 选区恰好止于某行行首：该行未真正选中，不参与缩进
-  if (selectionEnd > selectionStart && selectionEnd === lastStart) {
-    lastStart = Math.max(firstStart, value.lastIndexOf('\n', lastStart - 2) + 1);
+  const lines = value.split('\n');
+
+  // 每行在原 value 中的起始偏移（选区定位用）
+  const starts: number[] = [];
+  let offsetAcc = 0;
+  for (const line of lines) {
+    starts.push(offsetAcc);
+    offsetAcc += line.length + 1;
   }
-  const lastEndAt = value.indexOf('\n', lastStart);
-  const lastEnd = lastEndAt === -1 ? value.length : lastEndAt;
+  const lineIndexOf = (position: number) => {
+    let idx = 0;
+    while (idx + 1 < lines.length && (starts[idx + 1] ?? 0) <= position) idx += 1;
+    return idx;
+  };
 
-  const lines = value.slice(firstStart, lastEnd).split('\n');
+  const anchorIdx = lineIndexOf(selectionStart);
+  let lastIdx = selectionEnd > selectionStart ? lineIndexOf(selectionEnd - 1) : anchorIdx;
+  // 选区恰好止于某行行首：该行未真正选中，不参与缩进
+  if (selectionEnd > selectionStart && selectionEnd === starts[lastIdx]) {
+    lastIdx = Math.max(anchorIdx, lastIdx - 1);
+  }
 
-  let newStart = selectionStart;
-  let newEnd = selectionEnd;
-  let offset = 0; // 当前行首在原 value 中的位置（按处理前行长累计）
+  // 锚点行（selectionStart 所在行）缩进前的快照，用于重编号与光标映射
+  const anchorOldLine = lines[anchorIdx] ?? '';
+  const anchorOld = matchListLine(anchorOldLine);
 
-  for (const [i, line] of lines.entries()) {
-    const lineStart = firstStart + offset;
-    let next = line;
+  for (let i = anchorIdx; i <= lastIdx; i++) {
+    const line = lines[i] ?? '';
     if (dedent) {
       // 行首去掉一个制表符或至多两个空格
       const leading = /^\t|^ {1,2}/.exec(line);
-      if (leading) next = line.slice(leading[0].length);
+      if (leading) lines[i] = line.slice(leading[0].length);
     } else if (line.length > 0) {
-      next = INDENT_UNIT + line;
+      // 空行不缩进，避免制造尾随空白
+      lines[i] = INDENT_UNIT + line;
     }
-    const change = next.length - line.length;
-    if (change !== 0) {
-      newStart = shiftPosition(newStart, lineStart, change);
-      newEnd = shiftPosition(newEnd, lineStart, change);
-    }
-    lines[i] = next;
-    offset += line.length + 1;
   }
 
-  return {
-    value: value.slice(0, firstStart) + lines.join('\n') + value.slice(lastEnd),
-    selectionStart: newStart,
-    selectionEnd: newEnd,
-  };
-}
+  // 有序列表行移动层级后，把新旧两个层级都接续重编号
+  if (anchorOld && /^\d/.test(anchorOld.marker)) {
+    renumberRun(lines, anchorIdx);
+    renumberRunAround(lines, anchorIdx, anchorOld.indent);
+  }
 
-/** 行首增删缩进后修正位置：行首之后的坐标随内容平移，反缩进时不越过行首 */
-function shiftPosition(position: number, lineStart: number, change: number): number {
-  if (position < lineStart) return position;
-  return Math.max(position + change, change < 0 ? lineStart : 0);
+  // 变换后每行的起始偏移（光标映射用）
+  const newStarts: number[] = [];
+  let newAcc = 0;
+  for (const line of lines) {
+    newStarts.push(newAcc);
+    newAcc += line.length + 1;
+  }
+
+  if (lastIdx !== anchorIdx) {
+    // 多行选区：扩展为覆盖缩进后的整块（块级缩进的惯例）
+    return {
+      value: lines.join('\n'),
+      selectionStart: newStarts[anchorIdx] ?? 0,
+      selectionEnd: (newStarts[lastIdx] ?? 0) + (lines[lastIdx] ?? '').length,
+    };
+  }
+
+  // 单光标 / 单行选区：光标贴住行内内容
+  const mapOffset = (position: number) => {
+    const anchorStart = starts[anchorIdx] ?? 0;
+    const anchorNewStart = newStarts[anchorIdx] ?? 0;
+    const anchorNow = lines[anchorIdx] ?? '';
+    if (position > anchorStart + anchorOldLine.length) {
+      // 终点落在锚点行换行符之后（选区止于下一行行首）：贴住新行尾
+      return anchorNewStart + anchorNow.length + 1;
+    }
+    const oldOffset = position - anchorStart;
+    if (!anchorOld) {
+      // 非列表行：整行增删缩进，光标随行首平移（不越出行首）
+      return Math.max(0, anchorNewStart + oldOffset + (anchorNow.length - anchorOldLine.length));
+    }
+    const anchorNew = matchListLine(anchorNow);
+    // 增删缩进不会破坏列表标记，anchorNew 必然存在；防御性兜底
+    if (!anchorNew) return anchorNewStart + oldOffset;
+    if (oldOffset <= anchorOld.contentStart) {
+      // 光标还在标记区：随前缀宽度平移（缩进 + 重编号引起的宽度变化）
+      return Math.max(
+        0,
+        anchorNewStart + oldOffset + (anchorNew.contentStart - anchorOld.contentStart),
+      );
+    }
+    // 光标在内容区：锚定到内容起点，序号宽度变化时光标贴住原内容
+    return anchorNewStart + anchorNew.contentStart + (oldOffset - anchorOld.contentStart);
+  };
+
+  return {
+    value: lines.join('\n'),
+    selectionStart: mapOffset(selectionStart),
+    selectionEnd: mapOffset(selectionEnd),
+  };
 }
