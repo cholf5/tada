@@ -1013,15 +1013,14 @@ button.sync-badge:hover {
   fill: var(--accent-soft);
 }
 
-.task-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 30;
+/* ---- 右键 /「⋯」统一菜单：portal 到 body，fixed 定位，样式走主题变量 ---- */
+.context-menu {
+  position: fixed;
+  z-index: 100;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 190px;
+  min-width: 210px;
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1029,10 +1028,28 @@ button.sync-badge:hover {
   box-shadow: var(--shadow);
 }
 
-.task-menu button {
+.context-submenu {
+  position: fixed;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.context-menu button,
+.context-submenu button {
   display: flex;
   align-items: center;
   gap: 9px;
+  width: 100%;
   padding: 8px 10px;
   border: 0;
   border-radius: 8px;
@@ -1043,18 +1060,44 @@ button.sync-badge:hover {
   cursor: pointer;
 }
 
-.task-menu button:hover {
+.context-menu button:hover:not(:disabled),
+.context-submenu button:hover:not(:disabled) {
   background: var(--surface-muted);
 }
 
-.task-menu button.danger {
+.context-menu button:disabled,
+.context-submenu button:disabled {
+  color: var(--text-secondary);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.context-menu button.danger,
+.context-submenu button.danger {
   color: var(--danger);
 }
 
-.menu-label {
-  padding: 5px 10px 2px;
+.context-menu .menu-icon,
+.context-submenu .menu-icon {
+  flex: none;
   color: var(--text-secondary);
-  font-size: 11px;
+}
+
+.context-menu button.danger .menu-icon,
+.context-submenu button.danger .menu-icon {
+  color: var(--danger);
+}
+
+.menu-chevron {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.menu-text {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu-divider {
@@ -2026,5 +2069,70 @@ button.sync-badge:hover {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- 打印列表（右键菜单「打印此列表」）：平时隐藏，打印时只显示打印节点 ---- */
+.print-root {
+  display: none;
+}
+
+@media print {
+  body.printing-list .app {
+    display: none !important;
+  }
+  body.printing-list .print-root {
+    display: block;
+    padding: 24px;
+    font-size: 13px;
+    color: #000;
+  }
+  .print-root h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+  }
+  .print-root h2 {
+    margin: 20px 0 4px;
+    font-size: 14px;
+  }
+  .print-root ul {
+    margin: 8px 0;
+    padding: 0;
+    list-style: none;
+  }
+  .print-root li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 3px 0;
+  }
+  .print-root li.is-subtask {
+    padding-left: 26px;
+  }
+  .print-root li.is-done .print-title {
+    text-decoration: line-through;
+  }
+  .print-root .print-box {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 1.5px solid #000;
+    border-radius: 2px;
+  }
+  .print-root li.is-done .print-box {
+    background: #000;
+  }
+  .print-root .print-title {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .print-root .print-due {
+    flex: none;
+    font-size: 12px;
+    color: #444;
+  }
+  .print-root .print-empty {
+    margin: 12px 0;
+    color: #444;
   }
 }

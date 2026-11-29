@@ -39,3 +39,31 @@ export function maxKey(keys: readonly string[]): string | null {
   }
   return max;
 }
+
+/**
+ * 右键菜单「上移 / 下移」的目标槽位键：zone 是已按 orderKey 排好序的同一区域
+ * （侧栏未分组区 / 某分组内 / 分组序列），id 是要移动的行。
+ *
+ * 返回 null 表示已在边界（第一位不能再上移，最后一位不能再下移），菜单项应禁用。
+ * 上移 = 插到前一项与前两项之间；下移 = 插到后一项与后两项之间。
+ */
+export function moveNeighborKeys(
+  zone: readonly { id: string; orderKey: string }[],
+  id: string,
+  direction: 'up' | 'down',
+): { previousKey: string | null; nextKey: string | null } | null {
+  const index = zone.findIndex((row) => row.id === id);
+  if (index < 0) return null;
+  if (direction === 'up') {
+    if (index === 0) return null;
+    return {
+      previousKey: index > 1 ? zone[index - 2]!.orderKey : null,
+      nextKey: zone[index - 1]!.orderKey,
+    };
+  }
+  if (index === zone.length - 1) return null;
+  return {
+    previousKey: zone[index + 1]!.orderKey,
+    nextKey: index + 2 < zone.length ? zone[index + 2]!.orderKey : null,
+  };
+}

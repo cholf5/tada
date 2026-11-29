@@ -26,6 +26,8 @@ const zh = {
   'common.delete': '删除',
   'common.listName': '列表名称',
   'common.unknownList': '未知列表',
+  'common.moveUp': '上移',
+  'common.moveDown': '下移',
 
   /* 侧栏 / 导航 */
   'nav.myday': '我的一天',
@@ -47,6 +49,7 @@ const zh = {
   'group.deleteConfirm': '删除分组「{name}」？组内列表会回到顶层。',
   'group.empty': '把列表拖到这里',
   'group.toggleCollapse': '折叠或展开分组',
+  'group.ungroup': '取消分组列表',
 
   /* 顶栏 */
   'topbar.openMenu': '打开菜单',
@@ -106,6 +109,11 @@ const zh = {
   'list.colorGroup': '列表颜色',
   'list.emptyTitle': '这个列表还没有任务',
   'list.emptyHint': '在上面的输入框写点什么，回车就能创建。',
+  'list.moveTo': '将列表移动到…',
+  'list.ungroupedZone': '未分组',
+  'list.duplicate': '复制列表',
+  'list.print': '打印此列表',
+  'list.copySuffix': '（副本）',
 
   'quickAdd.aria': '添加任务',
   'quickAdd.placeholder': '添加任务，回车创建',
@@ -125,9 +133,13 @@ const zh = {
   'task.subtaskProgress': '子任务 {done}/{total} 已完成',
   'task.more': '更多操作',
   'task.rename': '重命名',
-  'task.moveTo': '移动到',
+  'task.moveTo': '将任务移动到…',
   'task.delete': '删除任务',
   'task.deleteConfirm': '删除任务「{title}」？',
+  'task.dueToday': '今天到期',
+  'task.dueTomorrow': '明天到期',
+  'task.createList': '根据此任务创建新列表',
+  'task.copyTo': '将任务复制到…',
 
   'detail.title': '任务详情',
   'detail.dialogLabel': '任务详情',
@@ -341,6 +353,8 @@ const en: Record<MessageKey, string> = {
   'common.delete': 'Delete',
   'common.listName': 'List name',
   'common.unknownList': 'Unknown list',
+  'common.moveUp': 'Move up',
+  'common.moveDown': 'Move down',
 
   /* 侧栏 / 导航 */
   'nav.myday': 'My Day',
@@ -362,6 +376,7 @@ const en: Record<MessageKey, string> = {
   'group.deleteConfirm': 'Delete group "{name}"? Its lists will move back to the top level.',
   'group.empty': 'Drop lists here',
   'group.toggleCollapse': 'Collapse or expand group',
+  'group.ungroup': 'Ungroup lists',
 
   /* 顶栏 */
   'topbar.openMenu': 'Open menu',
@@ -423,6 +438,11 @@ const en: Record<MessageKey, string> = {
   'list.colorGroup': 'List colors',
   'list.emptyTitle': 'This list is empty',
   'list.emptyHint': 'Type above and press Enter to add a task.',
+  'list.moveTo': 'Move list to…',
+  'list.ungroupedZone': 'No group',
+  'list.duplicate': 'Duplicate list',
+  'list.print': 'Print list',
+  'list.copySuffix': ' (copy)',
 
   'quickAdd.aria': 'Add a task',
   'quickAdd.placeholder': 'Add a task, press Enter',
@@ -442,9 +462,13 @@ const en: Record<MessageKey, string> = {
   'task.subtaskProgress': 'Subtasks {done}/{total} done',
   'task.more': 'More actions',
   'task.rename': 'Rename',
-  'task.moveTo': 'Move to',
+  'task.moveTo': 'Move task to…',
   'task.delete': 'Delete task',
   'task.deleteConfirm': 'Delete the task “{title}”?',
+  'task.dueToday': 'Due today',
+  'task.dueTomorrow': 'Due tomorrow',
+  'task.createList': 'Create list from task',
+  'task.copyTo': 'Copy task to…',
 
   'detail.title': 'Task details',
   'detail.dialogLabel': 'Task details',

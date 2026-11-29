@@ -151,6 +151,7 @@ export function MyDayView({
                     onDelete={handlers.onDelete}
                     onToggleStar={handlers.onToggleStar}
                     onToggleMyDay={handlers.onToggleMyDay}
+                    menuHandlers={handlers}
                   />
                 ))}
               </ul>

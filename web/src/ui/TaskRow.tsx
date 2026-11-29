@@ -11,11 +11,12 @@ import type { ListRow, TaskRow as Row } from '../db/schema';
 import { useI18n } from '../hooks/useI18n';
 import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
-import { listColor } from '../lib/colors';
 import { formatDue, isOverdue } from '../lib/dates';
-import { listDisplayName } from '../lib/listName';
+import { ContextMenu, useContextMenu, type MenuNode } from './ContextMenu';
 import { Icon } from './icons';
+import { buildTaskMenuItems } from './menuItems';
 import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
+import type { TaskHandlers } from './taskHandlers';
 
 export interface TaskDragHandleProps {
   attributes: DraggableAttributes;
@@ -47,6 +48,8 @@ export interface TaskRowProps {
   onToggleStar?: (task: Row) => void;
   /** 我的一天切换（菜单项；仅未完成顶层任务显示，不传就不渲染；方向由本行按渲染态算好） */
   onToggleMyDay?: (task: Row, added: boolean) => void;
+  /** 右键 /「⋯」菜单的扩展动作（快捷截止日期 / 复制 / 根据任务建列表）；不传则相应条目不出现 */
+  menuHandlers?: TaskHandlers;
   onToggle: (task: Row) => void;
   onOpen: (task: Row) => void;
   onRename: (task: Row, title: string) => void;
@@ -70,6 +73,7 @@ export function TaskRow({
   style,
   onToggleStar,
   onToggleMyDay,
+  menuHandlers,
   onToggle,
   onOpen,
   onRename,
@@ -77,7 +81,8 @@ export function TaskRow({
   onDelete,
 }: TaskRowProps) {
   const { t, lang } = useI18n();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useContextMenu();
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(task.title);
   const cancelTitleRef = useRef(false);
@@ -89,18 +94,6 @@ export function TaskRow({
   useEffect(() => {
     if (!editingTitle) setDraftTitle(task.title);
   }, [task.title, editingTitle]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const root = rootRef.current;
-      if (root && event.target instanceof Node && !root.contains(event.target)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
-  }, [menuOpen]);
 
   const finishTitle = (save: boolean) => {
     if (!editingTitle || finishTitleRef.current) return;
@@ -118,15 +111,35 @@ export function TaskRow({
     if (value !== task.title) onRename(task, value);
   };
 
+  const startTitleEdit = () => {
+    cancelTitleRef.current = false;
+    finishTitleRef.current = false;
+    setDraftTitle(task.title);
+    setEditingTitle(true);
+  };
+
   const overdue = isOverdue(task.dueAt, today);
-  // 我的一天成员判定 = myDayAt 等于今天；昨天的残留值不算「已加入」
-  const inMyDay = task.myDayAt === today;
-  // 子任务跟随父任务换列表，不提供单独移动入口
-  const moveTargets =
-    task.parentId === null ? lists.filter((list) => list.id !== task.listId) : [];
   const subtaskSummary = subtaskCounts?.get(task.id);
   const subtasksComplete =
     subtaskSummary !== undefined && subtaskSummary.done === subtaskSummary.total;
+
+  // 「⋯」按钮与右键共用同一份菜单条目；重命名是行内编辑，「⋯」菜单需要它
+  const menuItems: MenuNode[] = [
+    { kind: 'item', icon: 'pencil', label: t('task.rename'), onSelect: startTitleEdit },
+    ...buildTaskMenuItems(task, {
+      t,
+      today,
+      lists,
+      onToggleDone: () => onToggle(task),
+      onToggleStar: onToggleStar ? () => onToggleStar(task) : undefined,
+      onToggleMyDay: onToggleMyDay ? (added) => onToggleMyDay(task, added) : undefined,
+      onSetDue: menuHandlers ? (dueAt) => menuHandlers.onSetDue(task, dueAt) : undefined,
+      onCreateList: menuHandlers ? () => menuHandlers.onCreateList(task) : undefined,
+      onMove: (listId) => onMove(task, listId),
+      onCopy: menuHandlers ? (listId) => menuHandlers.onCopy(task, listId) : undefined,
+      onDelete: () => onDelete(task),
+    }),
+  ];
 
   const setRootRef = (node: HTMLLIElement | null) => {
     rootRef.current = node;
@@ -137,6 +150,11 @@ export function TaskRow({
     <li
       ref={setRootRef}
       style={style}
+      // 右键菜单：整个行都可右键（拖拽手柄、标题、meta 区都算）
+      onContextMenu={(event) => {
+        event.preventDefault();
+        menu.openAt({ x: event.clientX, y: event.clientY });
+      }}
       // data-task-id：关闭详情后把焦点还给来源行（TaskDetailHost 用）
       data-task-id={task.id}
       className={`task-row${task.done === 1 ? ' is-done' : ''}${dragging ? ' is-dragging' : ''}${
@@ -258,77 +276,30 @@ export function TaskRow({
           </button>
         ) : null}
         <button
+          ref={moreBtnRef}
           type="button"
           className="icon-btn small"
           aria-label={t('task.more')}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
+          aria-haspopup="menu"
+          aria-expanded={menu.isOpen}
+          onClick={() => {
+            if (!moreBtnRef.current) return;
+            // 开关语义：菜单开着时再点同一按钮关闭（pointerdown 命中触发元素不会先外点关闭）
+            if (menu.isOpen) {
+              menu.close();
+              return;
+            }
+            menu.openAt({
+              anchor: moreBtnRef.current.getBoundingClientRect(),
+              trigger: moreBtnRef.current,
+            });
+          }}
         >
           <Icon name="more" size={18} />
         </button>
 
-        {menuOpen ? (
-          <div className="task-menu" role="menu">
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenuOpen(false);
-                cancelTitleRef.current = false;
-                finishTitleRef.current = false;
-                setDraftTitle(task.title);
-                setEditingTitle(true);
-              }}
-            >
-              {t('task.rename')}
-            </button>
-            {/* 我的一天切换只给未完成的顶层任务：子任务不出现在聚合视图（与星标同规则）。
-                方向用渲染态的 inMyDay 现场取反，避免动作与文案在跨午夜时脱节。 */}
-            {onToggleMyDay && task.parentId === null && task.done === 0 ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onToggleMyDay(task, !inMyDay);
-                }}
-              >
-                {inMyDay ? t('task.removeFromMyDay') : t('task.addToMyDay')}
-              </button>
-            ) : null}
-            <div className="menu-divider" />
-            {moveTargets.length > 0 ? (
-              <>
-                <div className="menu-label">{t('task.moveTo')}</div>
-                {moveTargets.map((list) => (
-                  <button
-                    key={list.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onMove(task, list.id);
-                    }}
-                  >
-                    <span className="menu-dot" style={{ background: listColor(list.color) }} />
-                    {listDisplayName(list, t)}
-                  </button>
-                ))}
-                <div className="menu-divider" />
-              </>
-            ) : null}
-            <button
-              type="button"
-              role="menuitem"
-              className="danger"
-              onClick={() => {
-                setMenuOpen(false);
-                onDelete(task);
-              }}
-            >
-              {t('task.delete')}
-            </button>
-          </div>
+        {menu.position ? (
+          <ContextMenu position={menu.position} items={menuItems} onClose={menu.close} />
         ) : null}
       </div>
     </li>

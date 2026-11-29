@@ -16,6 +16,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { TASKS_LIST_ID, type GroupRow, type ListRow } from '../db/schema';
+import { moveNeighborKeys } from '../db/ordering';
 import { useBranding } from '../hooks/useBranding';
 import { useI18n } from '../hooks/useI18n';
 import { brandIconUrl } from '../lib/branding';
@@ -24,7 +25,9 @@ import { readCollapsedGroupIds, writeCollapsedGroupIds } from '../lib/collapsedG
 import type { MessageKey } from '../lib/i18n';
 import { groupSidebarLists, type SidebarGroupSection } from '../lib/sidebarGroups';
 import type { View } from '../state/view';
+import { ContextMenu, useContextMenu } from './ContextMenu';
 import { Icon, type IconName } from './icons';
+import { buildGroupMenuItems, buildListMenuItems } from './menuItems';
 import { useSortableSensors } from './useSortableSensors';
 
 const NAV: { view: View; labelKey: MessageKey; icon: IconName }[] = [
@@ -92,23 +95,56 @@ const sidebarCollisionDetection: CollisionDetection = (args) => {
   return closestCenter(scoped);
 };
 
-/** 侧栏里的单个列表：整行可拖拽，点击仍然是导航。 */
+/** 侧栏里的单个列表：整行可拖拽，点击仍然是导航，右键出列表菜单。 */
 function SortableListButton({
   list,
   active,
   count,
+  zones,
+  isFirst,
+  isLast,
   onNavigate,
+  onMoveList,
+  onMoveListToZone,
+  onDuplicateList,
+  onPrintList,
+  onDeleteList,
   draggedRef,
 }: {
   list: ListRow;
   active: boolean;
   count: number;
+  /** 右键「移动到」的目标区（未分组 + 各分组），当前区由构建器排除 */
+  zones: { id: string | null; name: string }[];
+  isFirst: boolean;
+  isLast: boolean;
   onNavigate: (view: View) => void;
+  onMoveList: (direction: 'up' | 'down') => void;
+  onMoveListToZone: (groupId: string | null) => void;
+  onDuplicateList: () => void;
+  onPrintList: () => void;
+  onDeleteList: () => void;
   draggedRef: { current: boolean };
 }) {
+  const { t } = useI18n();
+  const menu = useContextMenu();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: list.id,
     data: { type: 'list', groupId: list.groupId ?? null } satisfies ListDragData,
+  });
+
+  const menuItems = buildListMenuItems(list, {
+    t,
+    isFirst,
+    isLast,
+    zones,
+    onMoveToZone: onMoveListToZone,
+    onMove: onMoveList,
+    onDuplicate: onDuplicateList,
+    onPrint: onPrintList,
+    onDelete: () => {
+      if (window.confirm(t('list.deleteConfirm', { name: list.name }))) onDeleteList();
+    },
   });
 
   return (
@@ -126,6 +162,10 @@ function SortableListButton({
           if (draggedRef.current) return;
           onNavigate({ kind: 'list', id: list.id });
         }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          menu.openAt({ x: event.clientX, y: event.clientY });
+        }}
         {...attributes}
         {...listeners}
       >
@@ -133,34 +173,56 @@ function SortableListButton({
         <span className="list-name">{list.name}</span>
         {count > 0 ? <span className="list-count">{count}</span> : null}
       </button>
+      {menu.position ? (
+        <ContextMenu position={menu.position} items={menuItems} onClose={menu.close} />
+      ) : null}
     </li>
   );
 }
 
-/** 侧栏里的一个分组：组头可拖拽排序、可折叠，组体接收列表拖入。 */
+/** 侧栏里的一个分组：组头可拖拽排序、可折叠、可右键，组体接收列表拖入。 */
 function GroupSection({
   section,
   collapsed,
   view,
   counts,
+  isFirst,
+  isLast,
+  zones,
   onNavigate,
   onToggleCollapse,
   onRename,
   onDelete,
+  onMoveGroup,
+  onMoveList,
+  onMoveListToZone,
+  onDuplicateList,
+  onPrintList,
+  onDeleteList,
   draggedRef,
 }: {
   section: SidebarGroupSection;
   collapsed: boolean;
   view: View;
   counts: Record<string, number>;
+  isFirst: boolean;
+  isLast: boolean;
+  zones: { id: string | null; name: string }[];
   onNavigate: (view: View) => void;
   onToggleCollapse: (groupId: string) => void;
   onRename: (groupId: string, name: string) => void;
   onDelete: (groupId: string) => void;
+  onMoveGroup: (direction: 'up' | 'down') => void;
+  onMoveList: (listId: string, direction: 'up' | 'down') => void;
+  onMoveListToZone: (listId: string, groupId: string | null) => void;
+  onDuplicateList: (listId: string) => void;
+  onPrintList: (listId: string) => void;
+  onDeleteList: (listId: string) => void;
   draggedRef: { current: boolean };
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
+  const menu = useContextMenu();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: section.group.id,
     data: { type: 'group-header' } satisfies GroupHeaderDragData,
@@ -171,6 +233,21 @@ function GroupSection({
   });
 
   const memberCount = section.lists.reduce((sum, list) => sum + (counts[list.id] ?? 0), 0);
+
+  const menuItems = buildGroupMenuItems(section.group, {
+    t,
+    isFirst,
+    isLast,
+    onRename: () => setEditing(true),
+    onMove: onMoveGroup,
+    onUngroup: () => {
+      if (draggedRef.current) return;
+      // 与组头垃圾桶按钮同一确认：组内列表回到未分组，不删列表
+      if (window.confirm(t('group.deleteConfirm', { name: section.group.name }))) {
+        onDelete(section.group.id);
+      }
+    },
+  });
 
   if (editing) {
     // 重命名期间不参与拖拽：一个普通输入行，Enter / blur 提交、Escape 还原
@@ -211,6 +288,10 @@ function GroupSection({
         ref={setNodeRef}
         className={`group-header${isDragging ? ' is-dragging' : ''}`}
         style={{ transform: CSS.Translate.toString(transform), transition }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          menu.openAt({ x: event.clientX, y: event.clientY });
+        }}
       >
         {/* 折叠是独立的键盘可达入口：组名按钮的 Enter 被 KeyboardSensor 占用为拖拽 */}
         <button
@@ -262,19 +343,30 @@ function GroupSection({
           </button>
         </span>
       </div>
+      {menu.position ? (
+        <ContextMenu position={menu.position} items={menuItems} onClose={menu.close} />
+      ) : null}
       {!collapsed ? (
         <SortableContext
           items={section.lists.map((list) => list.id)}
           strategy={verticalListSortingStrategy}
         >
           <ul className="sidebar-group-lists">
-            {section.lists.map((list) => (
+            {section.lists.map((list, index) => (
               <SortableListButton
                 key={list.id}
                 list={list}
                 active={view.kind === 'list' && view.id === list.id}
                 count={counts[list.id] ?? 0}
+                zones={zones}
+                isFirst={index === 0}
+                isLast={index === section.lists.length - 1}
                 onNavigate={onNavigate}
+                onMoveList={(direction) => onMoveList(list.id, direction)}
+                onMoveListToZone={(groupId) => onMoveListToZone(list.id, groupId)}
+                onDuplicateList={() => onDuplicateList(list.id)}
+                onPrintList={() => onPrintList(list.id)}
+                onDeleteList={() => onDeleteList(list.id)}
                 draggedRef={draggedRef}
               />
             ))}
@@ -307,6 +399,9 @@ export function Sidebar({
   onReorderGroup,
   onRenameGroup,
   onDeleteGroup,
+  onDuplicateList,
+  onDeleteList,
+  onPrintList,
 }: {
   lists: ListRow[];
   groups: GroupRow[];
@@ -332,6 +427,12 @@ export function Sidebar({
   onReorderGroup: (id: string, previousKey: string | null, nextKey: string | null) => void;
   onRenameGroup: (id: string, name: string) => void;
   onDeleteGroup: (id: string) => void;
+  /** 右键菜单：复制列表（名字由调用方拼好副本后缀） */
+  onDuplicateList: (id: string) => void;
+  /** 右键菜单：删除列表（确认在调用方） */
+  onDeleteList: (id: string) => void;
+  /** 右键菜单：打印列表 */
+  onPrintList: (id: string) => void;
 }) {
   const { t } = useI18n();
   const [newListName, setNewListName] = useState('');
@@ -347,6 +448,47 @@ export function Sidebar({
   );
   // 分节是纯计算：未分组在上、分组在下，悬空 groupId 兜底为未分组
   const sections = useMemo(() => groupSidebarLists(userLists, groups), [userLists, groups]);
+
+  // 右键「移动到」的目标区：未分组 + 各分组（当前所在区由构建器排除）
+  const zones = useMemo(
+    () => [
+      { id: null, name: t('list.ungroupedZone') },
+      ...groups.map((group) => ({ id: group.id, name: group.name })),
+    ],
+    [groups, t],
+  );
+
+  // 右键上移 / 下移：在列表所在的区（未分组或所属分组）内找邻居槽位
+  const handleMoveList = (listId: string, direction: 'up' | 'down') => {
+    const zone = sections.ungrouped.some((list) => list.id === listId)
+      ? sections.ungrouped
+      : (sections.groups.find((section) => section.lists.some((list) => list.id === listId))
+          ?.lists ?? []);
+    const neighbors = moveNeighborKeys(zone, listId, direction);
+    if (!neighbors) return;
+    onReorderList(listId, neighbors.previousKey, neighbors.nextKey);
+  };
+
+  // 右键「移动到」：追加到目标区末尾（与拖拽落入分组的落点规则一致）
+  const handleMoveListToZone = (listId: string, groupId: string | null) => {
+    const members =
+      groupId === null
+        ? sections.ungrouped
+        : (sections.groups.find((section) => section.group.id === groupId)?.lists ?? []);
+    const previousKey = members.length > 0 ? members[members.length - 1]!.orderKey : null;
+    onSetListGroup(listId, groupId, previousKey, null);
+  };
+
+  // 组间上移 / 下移
+  const handleMoveGroup = (groupId: string, direction: 'up' | 'down') => {
+    const neighbors = moveNeighborKeys(
+      sections.groups.map((section) => ({ id: section.group.id, orderKey: section.group.orderKey })),
+      groupId,
+      direction,
+    );
+    if (!neighbors) return;
+    onReorderGroup(groupId, neighbors.previousKey, neighbors.nextKey);
+  };
 
   // 折叠状态只存本机
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => readCollapsedGroupIds());
@@ -520,13 +662,21 @@ export function Sidebar({
           strategy={verticalListSortingStrategy}
         >
           <ul className="sidebar-lists">
-            {sections.ungrouped.map((list) => (
+            {sections.ungrouped.map((list, index) => (
               <SortableListButton
                 key={list.id}
                 list={list}
                 active={view.kind === 'list' && view.id === list.id}
                 count={counts[list.id] ?? 0}
+                zones={zones}
+                isFirst={index === 0}
+                isLast={index === sections.ungrouped.length - 1}
                 onNavigate={onNavigate}
+                onMoveList={(direction) => handleMoveList(list.id, direction)}
+                onMoveListToZone={(groupId) => handleMoveListToZone(list.id, groupId)}
+                onDuplicateList={() => onDuplicateList(list.id)}
+                onPrintList={() => onPrintList(list.id)}
+                onDeleteList={() => onDeleteList(list.id)}
                 draggedRef={draggedRef}
               />
             ))}
@@ -539,17 +689,26 @@ export function Sidebar({
             strategy={verticalListSortingStrategy}
           >
             <ul className="sidebar-groups">
-              {sections.groups.map((section) => (
+              {sections.groups.map((section, index) => (
                 <GroupSection
                   key={section.group.id}
                   section={section}
                   collapsed={collapsedIds.has(section.group.id)}
                   view={view}
                   counts={counts}
+                  isFirst={index === 0}
+                  isLast={index === sections.groups.length - 1}
+                  zones={zones}
                   onNavigate={onNavigate}
                   onToggleCollapse={toggleCollapse}
                   onRename={onRenameGroup}
                   onDelete={onDeleteGroup}
+                  onMoveGroup={(direction) => handleMoveGroup(section.group.id, direction)}
+                  onMoveList={handleMoveList}
+                  onMoveListToZone={handleMoveListToZone}
+                  onDuplicateList={onDuplicateList}
+                  onPrintList={onPrintList}
+                  onDeleteList={onDeleteList}
                   draggedRef={draggedRef}
                 />
               ))}

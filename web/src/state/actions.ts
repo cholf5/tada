@@ -10,6 +10,8 @@ export interface AppActions {
   setListColor(id: string, color: string | null): Promise<void>;
   deleteList(id: string): Promise<void>;
   reorderList(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
+  /** 复制列表（模板式）：名字由调用方拼好副本后缀后传入 */
+  duplicateList(id: string, name: string): Promise<string | null>;
 
   createGroup(name: string): Promise<string | null>;
   renameGroup(id: string, name: string): Promise<void>;
@@ -35,6 +37,8 @@ export interface AppActions {
   setTaskMyDay(id: string, added: boolean): Promise<void>;
   deleteTask(id: string): Promise<void>;
   moveTask(id: string, listId: string): Promise<void>;
+  /** 复制任务（含子任务）到另一个列表 */
+  copyTask(id: string, listId: string): Promise<void>;
   reorderTask(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
   /** 我的一天计划区内拖拽排序 */
   reorderMyDayTask(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
@@ -56,6 +60,7 @@ export function useActions(deps: RepoDeps, engine: SyncEngine): AppActions {
       deleteList: (id) => notify(repo.deleteList(deps, id)),
       reorderList: (id, previousKey, nextKey) =>
         notify(repo.reorderList(deps, id, previousKey, nextKey)),
+      duplicateList: (id, name) => notify(repo.duplicateList(deps, id, name)),
       createGroup: (name) => notify(repo.createGroup(deps, name)),
       renameGroup: (id, name) => notify(repo.renameGroup(deps, id, name)),
       deleteGroup: (id) => notify(repo.deleteGroup(deps, id)),
@@ -77,6 +82,7 @@ export function useActions(deps: RepoDeps, engine: SyncEngine): AppActions {
       setTaskMyDay: (id, added) => notify(repo.setTaskMyDay(deps, id, added)),
       deleteTask: (id) => notify(repo.deleteTask(deps, id)),
       moveTask: (id, listId) => notify(repo.moveTaskToList(deps, id, listId)),
+      copyTask: (id, listId) => notify(repo.copyTaskToList(deps, id, listId)),
       reorderTask: (id, previousKey, nextKey) =>
         notify(repo.reorderTask(deps, id, previousKey, nextKey)),
       reorderMyDayTask: (id, previousKey, nextKey) =>

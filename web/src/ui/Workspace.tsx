@@ -17,6 +17,7 @@ import { ImportantView } from './ImportantView';
 import { ListView } from './ListView';
 import { MyDayView } from './MyDayView';
 import { PlannedView } from './PlannedView';
+import { PrintList } from './PrintList';
 import { SearchResults } from './SearchResults';
 import { SettingsView } from './SettingsView';
 import { Sidebar } from './Sidebar';
@@ -101,6 +102,8 @@ export function Workspace({
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  // 右键「打印此列表」的目标：渲染打印节点后调 window.print()，结束后清理
+  const [printListId, setPrintListId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   // 关闭详情只清选中态；还焦点与 history 清理由 TaskDetailHost 做
   const closeTaskDetail = useCallback(() => setSelectedTaskId(null), []);
@@ -171,6 +174,21 @@ export function Workspace({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
+
+  // 打印列表：挂上 printing-list 让打印 CSS 接管，打印结束或取消后清理状态。
+  // window.print() 由 PrintList 在任务数据就绪后触发；目标列表被并发删掉时
+  // printList 变 null，effect 清理 + 节点卸载，不会打出空白页。
+  const printList = printListId ? (lists.find((list) => list.id === printListId) ?? null) : null;
+  useEffect(() => {
+    if (!printList) return;
+    document.body.classList.add('printing-list');
+    const handleAfterPrint = () => setPrintListId(null);
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => {
+      document.body.classList.remove('printing-list');
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [printList]);
 
   const navigate = (next: View) => {
     setSearch('');
@@ -347,63 +365,74 @@ export function Workspace({
   };
 
   return (
-    <div className="app">
-      <Sidebar
-        lists={lists}
-        groups={groups}
-        counts={counts}
-        mydayCount={mydayCount}
-        plannedCount={plannedCount}
-        importantCount={importantCount}
-        view={view}
-        open={drawerOpen}
-        onNavigate={navigate}
-        onNewList={handleNewList}
-        onNewGroup={(name) => void actions.createGroup(name)}
-        onReorderList={handleReorderList}
-        onSetListGroup={handleSetListGroup}
-        onReorderGroup={handleReorderGroup}
-        onRenameGroup={(id, name) => void actions.renameGroup(id, name)}
-        onDeleteGroup={(id) => void actions.deleteGroup(id)}
-      />
-
-      <button
-        type="button"
-        className={`drawer-backdrop${drawerOpen ? ' is-open' : ''}`}
-        aria-label={t('common.closeMenu')}
-        onClick={() => setDrawerOpen(false)}
-      />
-
-      <div className="main">
-        <TopBar
-          onMenu={() => setDrawerOpen(true)}
-          search={search}
-          onSearchChange={setSearch}
-          searchRef={searchRef}
-          sync={sync}
-          onSyncNow={() => {
-            if (!connected) {
-              navigate({ kind: 'settings' });
-              return;
-            }
-            void engine.syncNow();
+    <>
+      <div className="app">
+        <Sidebar
+          lists={lists}
+          groups={groups}
+          counts={counts}
+          mydayCount={mydayCount}
+          plannedCount={plannedCount}
+          importantCount={importantCount}
+          view={view}
+          open={drawerOpen}
+          onNavigate={navigate}
+          onNewList={handleNewList}
+          onNewGroup={(name) => void actions.createGroup(name)}
+          onReorderList={handleReorderList}
+          onSetListGroup={handleSetListGroup}
+          onReorderGroup={handleReorderGroup}
+          onRenameGroup={(id, name) => void actions.renameGroup(id, name)}
+          onDeleteGroup={(id) => void actions.deleteGroup(id)}
+          onDuplicateList={(id) => {
+            const list = lists.find((item) => item.id === id);
+            if (list) void actions.duplicateList(id, `${list.name}${t('list.copySuffix')}`);
           }}
+          onDeleteList={(id) => void actions.deleteList(id)}
+          onPrintList={(id) => setPrintListId(id)}
         />
-        <main className="content">{renderView()}</main>
+
+        <button
+          type="button"
+          className={`drawer-backdrop${drawerOpen ? ' is-open' : ''}`}
+          aria-label={t('common.closeMenu')}
+          onClick={() => setDrawerOpen(false)}
+        />
+
+        <div className="main">
+          <TopBar
+            onMenu={() => setDrawerOpen(true)}
+            search={search}
+            onSearchChange={setSearch}
+            searchRef={searchRef}
+            sync={sync}
+            onSyncNow={() => {
+              if (!connected) {
+                navigate({ kind: 'settings' });
+                return;
+              }
+              void engine.syncNow();
+            }}
+          />
+          <main className="content">{renderView()}</main>
+        </div>
+
+        {/* 任务详情容器：≥850px 右栏面板（不阻塞列表），窄屏全屏页；无选中时不渲染 */}
+        {selectedTask && selectedTask.deleted === 0 ? (
+          <TaskDetailHost
+            db={db}
+            task={selectedTask}
+            lists={lists}
+            actions={actions}
+            subtaskCounts={subtaskCounts}
+            onOpenTask={(id) => setSelectedTaskId(id)}
+            onClosed={closeTaskDetail}
+          />
+        ) : null}
       </div>
 
-      {/* 任务详情容器：≥850px 右栏面板（不阻塞列表），窄屏全屏页；无选中时不渲染 */}
-      {selectedTask && selectedTask.deleted === 0 ? (
-        <TaskDetailHost
-          db={db}
-          task={selectedTask}
-          lists={lists}
-          actions={actions}
-          subtaskCounts={subtaskCounts}
-          onOpenTask={(id) => setSelectedTaskId(id)}
-          onClosed={closeTaskDetail}
-        />
-      ) : null}
-    </div>
+      {/* 打印节点在 .app 外：打印时整个应用骨架被隐藏，只剩这里 */}
+      {printList ? <PrintList db={db} list={printList} /> : null}
+    </>
   );
 }

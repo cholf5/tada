@@ -207,6 +207,77 @@ export async function ensureTasksList(
   });
 }
 
+/**
+ * 复制列表（右键菜单）：模板式复制。
+ *
+ * - 新列表沿用原列表的颜色与分组，名字由调用方传入（UI 层拼「副本」后缀），
+ *   落位在原列表所在区（未分组 / 所属分组）内紧跟其后；
+ * - 任务连同子任务一起复制：保留标题 / 备注 / 截止 / 星标与区内相对顺序，
+ *   完成状态重置为未完成，我的一天归属清除（复制出来的任务不应自动进当天计划）；
+ * - 全部行新 id、remote: 0（按从未上传过的全新数据推送），每行一个 hlc、一条 outbox。
+ */
+export async function duplicateList(
+  deps: RepoDeps,
+  id: string,
+  name: string,
+): Promise<string | null> {
+  const { db, clock } = deps;
+  const trimmed = clip(name.trim(), LIMITS.listName);
+  if (trimmed === '') return null;
+  const clonedId = newId();
+  const ts = timestamp(deps);
+
+  const created = await db.transaction('rw', ALL_TABLES(db), async () => {
+    const source = await db.lists.get(id);
+    if (!source || source.deleted === 1) return null;
+
+    // 同区落位：插在原列表与它的下一个同区邻居之间
+    const zone = (await db.lists.orderBy('orderKey').toArray()).filter(
+      (row) => row.deleted === 0 && (row.groupId ?? null) === (source.groupId ?? null),
+    );
+    const index = zone.findIndex((row) => row.id === id);
+    const nextKey = index >= 0 && index + 1 < zone.length ? zone[index + 1]!.orderKey : null;
+    const orderKey = keyBetween(source.orderKey, nextKey);
+
+    const hlc = clock.next();
+    const row: ListRow = {
+      id: clonedId,
+      name: trimmed,
+      color: source.color,
+      groupId: source.groupId ?? null,
+      orderKey,
+      hlc,
+      createdAt: ts,
+      updatedAt: ts,
+      deleted: 0,
+      remote: 0,
+    };
+    await db.lists.put(row);
+    await enqueueOutbox(db, 'lists', clonedId, hlc);
+
+    // 任务先复制顶层再复制子任务：子任务的 parentId 要映射到新父 id
+    const tasks = await db.tasks.where('listId').equals(id).toArray();
+    const live = tasks.filter((task) => task.deleted === 0);
+    const idMap = new Map<string, string>();
+    for (const task of live) {
+      if (task.parentId !== null) continue;
+      const taskId = newId();
+      idMap.set(task.id, taskId);
+      await putCopiedTask(deps, task, { id: taskId, parentId: null, listId: clonedId }, ts);
+    }
+    for (const task of live) {
+      if (task.parentId === null) continue;
+      const parentId = task.parentId !== null ? idMap.get(task.parentId) : undefined;
+      // 悬空子任务（父任务已被删除）不复制
+      if (!parentId) continue;
+      await putCopiedTask(deps, task, { id: newId(), parentId, listId: clonedId }, ts);
+    }
+    return clonedId;
+  });
+
+  return created;
+}
+
 /* ------------------------------------------------------------------ *
  * 分组
  * ------------------------------------------------------------------ */
@@ -678,6 +749,70 @@ export async function reorderTask(
     const hlc = clock.next();
     await db.tasks.put({ ...row, orderKey, hlc, updatedAt: timestamp(deps) });
     await enqueueOutbox(db, 'tasks', id, hlc);
+  });
+}
+
+/**
+ * 复制一行任务（右键菜单的复制列表 / 复制任务共用）。
+ *
+ * 模板式语义：保留标题 / 备注 / 截止 / 星标与区内相对顺序（orderKey 原样带走，
+ * 跨列表 / 跨容器不冲突），完成状态重置为未完成，我的一天归属清除。
+ * 全部行 remote: 0，按从未上传过的全新数据推送。调用方必须已经处在事务里。
+ */
+async function putCopiedTask(
+  deps: RepoDeps,
+  source: TaskRow,
+  overrides: { id: string; parentId: string | null; listId: string; orderKey?: string },
+  ts: string,
+): Promise<void> {
+  const { db, clock } = deps;
+  const hlc = clock.next();
+  const copy: TaskRow = {
+    ...source,
+    id: overrides.id,
+    listId: overrides.listId,
+    parentId: overrides.parentId,
+    orderKey: overrides.orderKey ?? source.orderKey,
+    done: 0,
+    doneAt: null,
+    myDayAt: null,
+    myDayOrderKey: null,
+    hlc,
+    createdAt: ts,
+    updatedAt: ts,
+    deleted: 0,
+    remote: 0,
+  };
+  await db.tasks.put(copy);
+  await enqueueOutbox(db, 'tasks', overrides.id, hlc);
+}
+
+/**
+ * 把任务复制到另一个列表（右键菜单）：连同子任务一起复制，落在目标列表顶部。
+ * 只支持顶层任务——子任务跟随父任务，不单独复制。
+ */
+export async function copyTaskToList(
+  deps: RepoDeps,
+  id: string,
+  targetListId: string,
+): Promise<void> {
+  const { db } = deps;
+  const ts = timestamp(deps);
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const source = await db.tasks.get(id);
+    if (!source || source.deleted === 1 || source.parentId !== null) return;
+    const target = await db.lists.get(targetListId);
+    if (!target || target.deleted === 1 || target.id === source.listId) return;
+    const orderKey = await firstTaskKey(db, targetListId);
+
+    const taskId = newId();
+    await putCopiedTask(deps, source, { id: taskId, parentId: null, listId: targetListId, orderKey }, ts);
+
+    const children = await db.tasks.where('parentId').equals(id).toArray();
+    for (const child of children) {
+      if (child.deleted === 1) continue;
+      await putCopiedTask(deps, child, { id: newId(), parentId: taskId, listId: targetListId }, ts);
+    }
   });
 }
 

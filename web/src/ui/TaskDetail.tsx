@@ -9,6 +9,8 @@ import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { formatCreatedAt } from '../lib/dates';
 import { listDisplayName } from '../lib/listName';
 import type { AppActions } from '../state/actions';
+import { ContextMenu, useContextMenu } from './ContextMenu';
+import { buildSubtaskMenuItems } from './menuItems';
 import { confirmPendingSubtasks } from './taskHandlers';
 import { Icon } from './icons';
 import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
@@ -40,6 +42,9 @@ export function TaskDetail({
 }) {
   const { t, lang } = useI18n();
   const today = useToday();
+  const subtaskMenu = useContextMenu();
+  // 右键菜单当前指向的子任务快照：菜单渲染期间行可能重渲染，动作按快照执行
+  const [menuSubtask, setMenuSubtask] = useState<TaskRow | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
   const notesRef = useRef<HTMLTextAreaElement | null>(null);
   const subtaskInputRef = useRef<HTMLInputElement | null>(null);
@@ -255,6 +260,11 @@ export function TaskDetail({
                 <li
                   key={subtask.id}
                   className={`subtask-row${subtask.done === 1 ? ' is-done' : ''}`}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    setMenuSubtask(subtask);
+                    subtaskMenu.openAt({ x: event.clientX, y: event.clientY });
+                  }}
                 >
                   <label className="checkbox">
                     <input
@@ -371,6 +381,25 @@ export function TaskDetail({
           {task.done === 1 ? t('task.markUndone') : t('task.markDone')}
         </button>
       </footer>
+
+      {subtaskMenu.position && menuSubtask ? (
+        <ContextMenu
+          position={subtaskMenu.position}
+          items={buildSubtaskMenuItems(menuSubtask, {
+            t,
+            onToggleDone: () => void actions.setTaskDone(menuSubtask.id, menuSubtask.done === 0),
+            onDelete: () => {
+              if (window.confirm(t('detail.deleteSubtaskConfirmNamed', { title: menuSubtask.title }))) {
+                void actions.deleteTask(menuSubtask.id);
+              }
+            },
+          })}
+          onClose={() => {
+            subtaskMenu.close();
+            setMenuSubtask(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

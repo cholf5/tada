@@ -214,6 +214,7 @@ export function ListView({
                 onMove={handlers.onMove}
                 onDelete={handlers.onDelete}
                 onToggleStar={handlers.onToggleStar}
+                menuHandlers={handlers}
               />
             ))}
           </ul>

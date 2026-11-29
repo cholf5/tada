@@ -62,6 +62,7 @@ export function CompletedView({
               onMove={handlers.onMove}
               onDelete={handlers.onDelete}
               onToggleStar={handlers.onToggleStar}
+              menuHandlers={handlers}
             />
           ))}
         </ul>

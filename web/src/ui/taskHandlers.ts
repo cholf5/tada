@@ -12,6 +12,12 @@ export interface TaskHandlers {
   onToggleStar(task: TaskRow): void;
   /** 加入 / 移出我的一天（仅顶层任务）；目标态由调用方按渲染时的「今天」算好传入 */
   onToggleMyDay(task: TaskRow, added: boolean): void;
+  /** 快捷设置截止日期（右键菜单：今天 / 明天到期） */
+  onSetDue(task: TaskRow, dueAt: string): void;
+  /** 复制任务（含子任务）到另一个列表 */
+  onCopy(task: TaskRow, listId: string): void;
+  /** 根据此任务创建新列表：以任务标题命名，创建成功后把任务移进去 */
+  onCreateList(task: TaskRow): void;
 }
 
 /**
@@ -74,6 +80,21 @@ export function makeTaskHandlers(
       // useToday tick（60s）的窗口会与菜单文案的方向相反。
       if (task.parentId !== null) return;
       void actions.setTaskMyDay(task.id, added);
+    },
+    onSetDue: (task, dueAt) => {
+      void actions.updateTask(task.id, { dueAt });
+    },
+    onCopy: (task, listId) => {
+      void actions.copyTask(task.id, listId);
+    },
+    onCreateList: (task) => {
+      // 新列表以任务标题命名；创建成功后把任务移进去（子任务跟随父任务）。
+      // 不切换视图：动作完成后当前视图里任务消失本身就是反馈。
+      const title = task.title.trim();
+      if (!title) return;
+      void actions.createList(title).then((listId) => {
+        if (listId) void actions.moveTask(task.id, listId);
+      });
     },
   };
 }

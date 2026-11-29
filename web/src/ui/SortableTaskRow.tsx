@@ -57,6 +57,7 @@ export function SortableTaskRow({
       onDelete={handlers.onDelete}
       onToggleStar={handlers.onToggleStar}
       onToggleMyDay={handlers.onToggleMyDay}
+      menuHandlers={handlers}
     />
   );
 }
