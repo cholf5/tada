@@ -5,3 +5,4 @@ relay/wrangler.toml
 .dev.vars
 *.log
 .DS_Store
+.zcode/
