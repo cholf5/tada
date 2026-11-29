@@ -9,6 +9,17 @@ export interface List {
   id: string;
   name: string;
   color: string | null;
+  /** 所属分组（侧栏分组显示）。可选：旧数据没有这个字段，缺省视为未分组 */
+  groupId?: string | null;
+  orderKey: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 列表分组：一层封顶（组中组不做），无颜色字段 */
+export interface Group {
+  id: string;
+  name: string;
   orderKey: string;
   createdAt: string;
   updatedAt: string;
@@ -32,12 +43,14 @@ export interface Task {
 
 export type ListData = Omit<List, 'id'>;
 export type TaskData = Omit<Task, 'id'>;
+export type GroupData = Omit<Group, 'id'>;
 
-export const ENTITIES = ['lists', 'tasks'] as const;
+export const ENTITIES = ['lists', 'groups', 'tasks'] as const;
 export type EntityName = (typeof ENTITIES)[number];
 
 /** entity 名 → data 类型，供泛型工具使用 */
 export interface EntityMap {
   lists: ListData;
+  groups: GroupData;
   tasks: TaskData;
 }

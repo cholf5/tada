@@ -16,6 +16,7 @@ export type IconName =
   | 'trash'
   | 'close'
   | 'chevron'
+  | 'pencil'
   | 'flag'
   | 'star'
   | 'back';
@@ -124,6 +125,13 @@ const ICONS: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="m9 6 6 6-6 6" />,
+  // 分组重命名：斜置铅笔，描边风格与现有图标一致
+  pencil: (
+    <>
+      <path d="m4.5 19.5.9-3.4 10-10a1.9 1.9 0 0 1 2.7 0l1.3 1.3a1.9 1.9 0 0 1 0 2.7l-10 10-3.4.9z" />
+      <path d="m13.6 7.9 2.5 2.5" />
+    </>
+  ),
   // 全屏详情左上角的返回式按钮（朝左箭头）
   back: (
     <>

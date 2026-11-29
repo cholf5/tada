@@ -20,6 +20,18 @@ Cloudflare Worker + D1。前端（`web/dist`）和 API 同源部署在同一个 
 {
   "changes": [
     {
+      "entity": "groups",
+      "id": "uuid",
+      "hlc": "1760000000000-00001-dev1",
+      "deleted": false,
+      "data": {
+        "name": "项目",
+        "orderKey": "a0",
+        "createdAt": "2026-11-27T10:00:00.000Z",
+        "updatedAt": "2026-11-27T10:00:00.000Z"
+      }
+    },
+    {
       "entity": "lists",
       "id": "uuid",
       "hlc": "1760000000000-00001-dev1",
@@ -27,6 +39,7 @@ Cloudflare Worker + D1。前端（`web/dist`）和 API 同源部署在同一个 
       "data": {
         "name": "收件箱",
         "color": null,
+        "groupId": "uuid",
         "orderKey": "a0",
         "createdAt": "2026-11-27T10:00:00.000Z",
         "updatedAt": "2026-11-27T10:00:00.000Z"
@@ -35,6 +48,9 @@ Cloudflare Worker + D1。前端（`web/dist`）和 API 同源部署在同一个 
   ]
 }
 ```
+
+`groups` 是列表分组实体（F-006 起）；`lists.groupId` 是可选字段，null 或缺省表示未分组，
+指向的分组行可以已经先被删除（悬空引用合法，客户端显示层自行兜底）。
 
 `deleted: true` 时不需要 `data`，服务端只把已有行标删，并同时刷新 `updated_at`。
 

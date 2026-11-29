@@ -14,9 +14,16 @@ export async function requeueAllLocalRows(
 ): Promise<number> {
   let count = 0;
 
-  await db.transaction('rw', [db.lists, db.tasks, db.outbox, db.meta], async () => {
-    // 用递增的 queuedAt 保持稳定的上传顺序
+  await db.transaction('rw', [db.lists, db.groups, db.tasks, db.outbox, db.meta], async () => {
+    // 用递增的 queuedAt 保持稳定的上传顺序：组先于引用它的列表
     let offset = 0;
+
+    for (const row of await db.groups.toArray()) {
+      if (row.deleted === 1) continue;
+      await enqueueOutbox(db, 'groups', row.id, row.hlc, queuedAt + offset);
+      offset += 1;
+      count += 1;
+    }
 
     for (const row of await db.lists.toArray()) {
       if (row.deleted === 1) continue;
@@ -51,9 +58,16 @@ export async function requeueMissingLocalRows(
 ): Promise<number> {
   let count = 0;
 
-  await db.transaction('rw', [db.lists, db.tasks, db.outbox, db.meta], async () => {
-    // 用递增的 queuedAt 保持稳定的上传顺序
+  await db.transaction('rw', [db.lists, db.groups, db.tasks, db.outbox, db.meta], async () => {
+    // 用递增的 queuedAt 保持稳定的上传顺序：组先于引用它的列表
     let offset = 0;
+
+    for (const row of await db.groups.toArray()) {
+      if (row.deleted === 1 || remoteIds.has(row.id)) continue;
+      await enqueueOutbox(db, 'groups', row.id, row.hlc, queuedAt + offset);
+      offset += 1;
+      count += 1;
+    }
 
     for (const row of await db.lists.toArray()) {
       if (row.deleted === 1 || remoteIds.has(row.id)) continue;

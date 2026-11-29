@@ -1,11 +1,19 @@
 import {
+  groupDataSchema,
   listDataSchema,
   taskDataSchema,
   type PullResponse,
   type WireChange,
 } from '@tada/shared';
 import { dropOutboxIfOlder, dropQuarantineIfOlder } from '../db/outbox';
-import { getMeta, setMeta, type TadaDb, type ListRow, type TaskRow } from '../db/schema';
+import {
+  getMeta,
+  setMeta,
+  type TadaDb,
+  type GroupRow,
+  type ListRow,
+  type TaskRow,
+} from '../db/schema';
 import { isNewer } from './lww';
 
 export interface PullTransport {
@@ -38,7 +46,7 @@ export interface PullSummary {
 
 /** meta 也必须进事务：applyPullPage 里的 clock.observe 会把 lastHlc 水位落盘 */
 function tables(db: TadaDb) {
-  return [db.lists, db.tasks, db.outbox, db.quarantine, db.meta];
+  return [db.lists, db.groups, db.tasks, db.outbox, db.quarantine, db.meta];
 }
 
 /**
@@ -62,6 +70,8 @@ export async function applyPullPage(
     for (const change of changes) {
       if (change.entity === 'lists') {
         if (await applyListChange(db, change as WireChange<'lists'>)) applied += 1;
+      } else if (change.entity === 'groups') {
+        if (await applyGroupChange(db, change as WireChange<'groups'>)) applied += 1;
       } else if (change.entity === 'tasks') {
         if (await applyTaskChange(db, change as WireChange<'tasks'>)) applied += 1;
       }
@@ -87,6 +97,8 @@ async function applyListChange(
       id: change.id,
       name: parsed.data.name,
       color: parsed.data.color ?? null,
+      // 旧服务端 / 旧客户端的数据可能不带 groupId：nullish 校验后归一为 null（未分组）
+      groupId: parsed.data.groupId ?? null,
       orderKey: parsed.data.orderKey,
       createdAt: parsed.data.createdAt,
       updatedAt: parsed.data.updatedAt,
@@ -110,6 +122,8 @@ async function applyListChange(
       id: local.id,
       name: parsed.data.name,
       color: parsed.data.color ?? null,
+      // 旧服务端 / 旧客户端的数据可能不带 groupId：nullish 校验后归一为 null（未分组）
+      groupId: parsed.data.groupId ?? null,
       orderKey: parsed.data.orderKey,
       createdAt: parsed.data.createdAt,
       updatedAt: parsed.data.updatedAt,
@@ -122,6 +136,57 @@ async function applyListChange(
 
   await dropOutboxIfOlder(db, 'lists', change.id, change.hlc);
   await dropQuarantineIfOlder(db, 'lists', change.id, change.hlc);
+  return true;
+}
+
+async function applyGroupChange(
+  db: TadaDb,
+  change: WireChange<'groups'>,
+): Promise<boolean> {
+  const local = await db.groups.get(change.id);
+
+  if (!local) {
+    // 从没见过的墓碑：没有可删的东西，忽略
+    if (change.deleted) return false;
+    const parsed = groupDataSchema.safeParse(change.data);
+    if (!parsed.success) return false;
+    const row: GroupRow = {
+      id: change.id,
+      name: parsed.data.name,
+      orderKey: parsed.data.orderKey,
+      createdAt: parsed.data.createdAt,
+      updatedAt: parsed.data.updatedAt,
+      hlc: change.hlc,
+      deleted: 0,
+      remote: 1,
+    };
+    await db.groups.put(row);
+    await dropQuarantineIfOlder(db, 'groups', change.id, change.hlc);
+    return true;
+  }
+
+  if (!isNewer(change.hlc, local.hlc)) return false;
+
+  if (change.deleted) {
+    await db.groups.put({ ...local, deleted: 1, hlc: change.hlc, remote: 1 });
+  } else {
+    const parsed = groupDataSchema.safeParse(change.data);
+    if (!parsed.success) return false;
+    const row: GroupRow = {
+      id: local.id,
+      name: parsed.data.name,
+      orderKey: parsed.data.orderKey,
+      createdAt: parsed.data.createdAt,
+      updatedAt: parsed.data.updatedAt,
+      hlc: change.hlc,
+      deleted: 0,
+      remote: 1,
+    };
+    await db.groups.put(row);
+  }
+
+  await dropOutboxIfOlder(db, 'groups', change.id, change.hlc);
+  await dropQuarantineIfOlder(db, 'groups', change.id, change.hlc);
   return true;
 }
 

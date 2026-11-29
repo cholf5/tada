@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   changeSchema,
   entityDataSchemas,
+  groupDataSchema,
   listDataSchema,
   pushBodySchema,
   taskDataSchema,
@@ -66,6 +67,45 @@ describe('listDataSchema', () => {
     expect(listDataSchema.safeParse({ ...LIST, name: 'x'.repeat(201) }).success).toBe(false);
     expect(listDataSchema.safeParse({ ...LIST, name: '' }).success).toBe(false);
   });
+
+  it('groupId 接受 uuid / null / 省略（旧数据校验通过）', () => {
+    // 带 groupId 的新数据：原样保留
+    const grouped = listDataSchema.parse({ ...LIST, groupId: UUID });
+    expect(grouped.groupId).toBe(UUID);
+    expect(listDataSchema.safeParse({ ...LIST, groupId: null }).success).toBe(true);
+    expect(listDataSchema.safeParse({ ...LIST, groupId: undefined }).success).toBe(true);
+    // 不带 groupId 的旧客户端数据照常通过
+    const legacy = listDataSchema.parse({ ...LIST });
+    expect(legacy).toEqual(LIST);
+    expect('groupId' in legacy).toBe(false);
+    // groupId 必须是 uuid，与其他引用字段同规格
+    expect(listDataSchema.safeParse({ ...LIST, groupId: 'not-a-uuid' }).success).toBe(false);
+  });
+});
+
+describe('groupDataSchema', () => {
+  const GROUP = {
+    name: '项目',
+    orderKey: 'a0',
+    createdAt: TS,
+    updatedAt: TS,
+  };
+
+  it('接受合法数据', () => {
+    expect(groupDataSchema.parse(GROUP)).toEqual(GROUP);
+  });
+
+  it('name 长度上界与 listName 同限', () => {
+    expect(groupDataSchema.safeParse({ ...GROUP, name: 'x'.repeat(200) }).success).toBe(true);
+    expect(groupDataSchema.safeParse({ ...GROUP, name: 'x'.repeat(201) }).success).toBe(false);
+    expect(groupDataSchema.safeParse({ ...GROUP, name: '' }).success).toBe(false);
+  });
+
+  it('未知字段被 strip 而不是报错', () => {
+    const parsed = groupDataSchema.parse({ ...GROUP, color: '#e5484d' });
+    expect(parsed).toEqual(GROUP);
+    expect(parsed).not.toHaveProperty('color');
+  });
 });
 
 describe('taskDataSchema', () => {
@@ -124,8 +164,9 @@ describe('taskDataSchema', () => {
 
 describe('实体映射与同步负载', () => {
   it('entityDataSchemas 覆盖全部实体', () => {
-    expect(Object.keys(entityDataSchemas).sort()).toEqual(['lists', 'tasks']);
+    expect(Object.keys(entityDataSchemas).sort()).toEqual(['groups', 'lists', 'tasks']);
     expect(entityDataSchemas.lists).toBe(listDataSchema);
+    expect(entityDataSchemas.groups).toBe(groupDataSchema);
     expect(entityDataSchemas.tasks).toBe(taskDataSchema);
   });
 
@@ -135,6 +176,8 @@ describe('实体映射与同步负载', () => {
     expect(changeSchema.safeParse({ ...base, id: 'x' }).success).toBe(false);
     expect(changeSchema.safeParse({ ...base, hlc: 'bad' }).success).toBe(false);
     expect(changeSchema.safeParse({ ...base, entity: 'notes' }).success).toBe(false);
+    // groups 是合法实体类型
+    expect(changeSchema.safeParse({ ...base, entity: 'groups' }).success).toBe(true);
   });
 
   it('pushBodySchema 最多 500 条改动', () => {

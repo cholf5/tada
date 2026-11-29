@@ -276,6 +276,24 @@ npx wrangler d1 execute tada --remote --command \
 - 本地联调库同理，把 `--remote` 换成 `--local`，并按第 14 节加上 `--config relay/wrangler.toml`
 - 已有数据不受影响：新列默认 0，等价于「未标星」，不需要回填任何数据
 
+### 已有部署的 relay 迁移（列表分组，F-006 起）
+
+列表分组新增了 `groups` 表和 `lists.group_id` 列。部署含 F-006 的新版之前，对**有数据的旧实例**执行一次：
+
+```bash
+cd relay
+npx wrangler d1 execute tada --remote --command \
+  "ALTER TABLE lists ADD COLUMN group_id TEXT"
+npx wrangler d1 execute tada --remote --file ./schema.sql
+```
+
+第二条幂等执行 `schema.sql`，为已有库补建 `groups` 表（`CREATE TABLE IF NOT EXISTS`，已有表不受影响）。
+
+- 全新部署不需要这一步：`npm run db:init` 直接建对
+- 本地联调库同理，把 `--remote` 换成 `--local`，并按第 14 节加上 `--config relay/wrangler.toml`（`npm run dev:relay` 启动时也会自动执行 schema.sql）
+- 已有数据不受影响：新列默认 NULL，等价于「未分组」
+- **顺序必须先迁移中继、再更新客户端**：旧中继不认识 `groups` 实体，会对含它的整批 push 返回 400；客户端会把批次拆成逐条重试，其余改动照常上传，但 `groups` 条目会进入隔离区（设置页显示「数据不合法，已跳过」），升级中继后也**不会自动重推**——需要设置页「重新上传本地数据」或重新编辑该分组，「清除提示」只删提示、不重推。按顺序部署可完全避开此窗口
+
 ---
 
 ## 10. 可选：自定义域名

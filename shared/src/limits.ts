@@ -7,6 +7,7 @@
  */
 export const LIMITS = {
   listName: 200,
+  groupName: 200,
   taskTitle: 2000,
   taskNotes: 20_000,
 } as const;

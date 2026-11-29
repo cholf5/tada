@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { entityDataSchemas, type ListData, type TaskData } from '@tada/shared';
+import { entityDataSchemas, type GroupData, type ListData, type TaskData } from '@tada/shared';
 
 /** 请求体上限（字节）。超过直接 413，不做 JSON 解析。 */
 export const MAX_BODY_BYTES = 2_000_000;
@@ -41,10 +41,10 @@ export function getEntitySchema(entity: string): z.ZodTypeAny | undefined {
 }
 
 /** 按实体映射校验 data；未知实体显式抛错，而不是落进 else 分支。 */
-export function parseEntityData(entity: string, data: unknown): ListData | TaskData {
+export function parseEntityData(entity: string, data: unknown): ListData | GroupData | TaskData {
   const schema = getEntitySchema(entity);
   if (!schema) throw new UnknownEntityError(entity);
-  return schema.parse(data) as ListData | TaskData;
+  return schema.parse(data) as ListData | GroupData | TaskData;
 }
 
 /**

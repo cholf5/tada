@@ -26,6 +26,15 @@ const isoDay = z.string().regex(ISO_DAY_RE, 'must be YYYY-MM-DD');
 export const listDataSchema = z.object({
   name: z.string().min(1).max(LIMITS.listName),
   color: z.string().regex(HEX_COLOR_RE, 'color must be #RRGGBB').nullish(),
+  /** 所属分组；可选字段，旧客户端不带时 strip 通过（校验原则：只增不减） */
+  groupId: z.string().regex(UUID_RE, 'groupId must be a uuid').nullish(),
+  orderKey: z.string().min(1).max(500),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+});
+
+export const groupDataSchema = z.object({
+  name: z.string().min(1).max(LIMITS.groupName),
   orderKey: z.string().min(1).max(500),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
@@ -48,6 +57,7 @@ export const taskDataSchema = z.object({
 
 export const entityDataSchemas = {
   lists: listDataSchema,
+  groups: groupDataSchema,
   tasks: taskDataSchema,
 } as const;
 

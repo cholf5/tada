@@ -1,7 +1,8 @@
-import type { ListData, TaskData } from '@tada/shared';
+import type { GroupData, ListData, TaskData } from '@tada/shared';
 import { parseEntityData } from './http';
 import {
   mergePullPage,
+  type GroupDbRow,
   type ListDbRow,
   type PullPage,
   type TaskDbRow,
@@ -41,19 +42,22 @@ export interface D1Like {
 
 /**
  * 每张表多取一条：只要任一表还有剩余行，merged 就会超过 limit，hasMore 才准确。
- * 纯合并逻辑在 pull.ts，这里只负责真正执行两条 SQL。
+ * 纯合并逻辑在 pull.ts，这里只负责真正执行三条 SQL。
  */
 export async function pullPage(db: D1Like, since: number, limit: number): Promise<PullPage> {
-  const [lists, tasks] = await Promise.all([
+  const [lists, groups, tasks] = await Promise.all([
     db.prepare(`SELECT * FROM lists WHERE seq > ?1 ORDER BY seq LIMIT ?2`)
       .bind(since, limit + 1)
       .all<ListDbRow>(),
+    db.prepare(`SELECT * FROM groups WHERE seq > ?1 ORDER BY seq LIMIT ?2`)
+      .bind(since, limit + 1)
+      .all<GroupDbRow>(),
     db.prepare(`SELECT * FROM tasks WHERE seq > ?1 ORDER BY seq LIMIT ?2`)
       .bind(since, limit + 1)
       .all<TaskDbRow>(),
   ]);
 
-  return mergePullPage(lists.results ?? [], tasks.results ?? [], since, limit);
+  return mergePullPage(lists.results ?? [], groups.results ?? [], tasks.results ?? [], since, limit);
 }
 
 /* ------------------------------------------------------------------ *
@@ -66,7 +70,7 @@ export async function pullPage(db: D1Like, since: number, limit: number): Promis
  * data 仍是 unknown：具体实体 schema 在这一层解析，未知实体抛 UnknownEntityError。
  */
 export interface IncomingChange {
-  entity: 'lists' | 'tasks';
+  entity: 'lists' | 'groups' | 'tasks';
   id: string;
   hlc: string;
   deleted: boolean;
@@ -112,11 +116,12 @@ export async function applyPush(
       stmts.push(
         db
           .prepare(
-            `INSERT INTO lists (id, name, color, order_key, hlc, seq, deleted, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, (SELECT value FROM sync_seq WHERE id = 1), 0, ?6, ?7)
+            `INSERT INTO lists (id, name, color, group_id, order_key, hlc, seq, deleted, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, (SELECT value FROM sync_seq WHERE id = 1), 0, ?7, ?8)
              ON CONFLICT(id) DO UPDATE SET
                name = excluded.name,
                color = excluded.color,
+               group_id = excluded.group_id,
                order_key = excluded.order_key,
                hlc = excluded.hlc,
                seq = excluded.seq,
@@ -125,7 +130,35 @@ export async function applyPush(
                updated_at = excluded.updated_at
              WHERE excluded.hlc > lists.hlc`,
           )
-          .bind(change.id, d.name, d.color ?? null, d.orderKey, change.hlc, d.createdAt, d.updatedAt),
+          .bind(
+            change.id,
+            d.name,
+            d.color ?? null,
+            d.groupId ?? null,
+            d.orderKey,
+            change.hlc,
+            d.createdAt,
+            d.updatedAt,
+          ),
+      );
+    } else if (change.entity === 'groups') {
+      const d = parseEntityData(change.entity, change.data) as GroupData;
+      stmts.push(
+        db
+          .prepare(
+            `INSERT INTO groups (id, name, order_key, hlc, seq, deleted, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, (SELECT value FROM sync_seq WHERE id = 1), 0, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET
+               name = excluded.name,
+               order_key = excluded.order_key,
+               hlc = excluded.hlc,
+               seq = excluded.seq,
+               deleted = 0,
+               created_at = excluded.created_at,
+               updated_at = excluded.updated_at
+             WHERE excluded.hlc > groups.hlc`,
+          )
+          .bind(change.id, d.name, d.orderKey, change.hlc, d.createdAt, d.updatedAt),
       );
     } else {
       const d = parseEntityData(change.entity, change.data) as TaskData;

@@ -37,6 +37,14 @@ const zh = {
   'sidebar.nav': '导航',
   'sidebar.lists': '列表',
   'sidebar.newList': '新建列表',
+  'sidebar.newGroup': '新建分组',
+
+  /* 分组 */
+  'group.rename': '重命名分组',
+  'group.delete': '删除分组',
+  'group.deleteConfirm': '删除分组「{name}」？组内列表会回到顶层。',
+  'group.empty': '把列表拖到这里',
+  'group.toggleCollapse': '折叠或展开分组',
 
   /* 顶栏 */
   'topbar.openMenu': '打开菜单',
@@ -329,6 +337,14 @@ const en: Record<MessageKey, string> = {
   'sidebar.nav': 'Navigation',
   'sidebar.lists': 'Lists',
   'sidebar.newList': 'New list',
+  'sidebar.newGroup': 'New group',
+
+  /* 分组 */
+  'group.rename': 'Rename group',
+  'group.delete': 'Delete group',
+  'group.deleteConfirm': 'Delete group "{name}"? Its lists will move back to the top level.',
+  'group.empty': 'Drop lists here',
+  'group.toggleCollapse': 'Collapse or expand group',
 
   /* 顶栏 */
   'topbar.openMenu': 'Open menu',

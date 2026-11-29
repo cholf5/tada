@@ -1,6 +1,13 @@
 import { LIMITS } from '@tada/shared';
-import { useRef, useState, type FormEvent } from 'react';
-import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  DndContext,
+  closestCenter,
+  pointerWithin,
+  useDroppable,
+  type CollisionDetection,
+  type DragEndEvent,
+} from '@dnd-kit/core';
 import {
   SortableContext,
   arrayMove,
@@ -8,12 +15,14 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { ListRow } from '../db/schema';
+import type { GroupRow, ListRow } from '../db/schema';
 import { useBranding } from '../hooks/useBranding';
 import { useI18n } from '../hooks/useI18n';
 import { brandIconUrl } from '../lib/branding';
 import { listColor } from '../lib/colors';
+import { readCollapsedGroupIds, writeCollapsedGroupIds } from '../lib/collapsedGroups';
 import type { MessageKey } from '../lib/i18n';
+import { groupSidebarLists, type SidebarGroupSection } from '../lib/sidebarGroups';
 import type { View } from '../state/view';
 import { Icon, type IconName } from './icons';
 import { useSortableSensors } from './useSortableSensors';
@@ -25,6 +34,30 @@ const NAV: { view: View; labelKey: MessageKey; icon: IconName }[] = [
   { view: { kind: 'all' }, labelKey: 'nav.all', icon: 'inbox' },
   { view: { kind: 'completed' }, labelKey: 'nav.completed', icon: 'check' },
 ];
+
+/** 拖拽数据判别：列表项 / 组头（可排序）/ 组容器（只接收列表拖入） */
+type ListDragData = { type: 'list'; groupId: string | null };
+type GroupHeaderDragData = { type: 'group-header' };
+type GroupDropData = { type: 'group-drop'; groupId: string };
+
+/**
+ * 侧栏的碰撞检测：拖组时只在组头之间找落点；拖列表时在「列表项 + 分组容器」
+ * 里找落点。指针命中优先，没有命中再退回最近中心——组容器是嵌套矩形，
+ * 纯 closestCenter 会把指针吸到很远的目标上。
+ */
+const sidebarCollisionDetection: CollisionDetection = (args) => {
+  const activeType = args.active.data.current?.type;
+  const droppableContainers = args.droppableContainers.filter((container) => {
+    const type = container.data.current?.type;
+    if (activeType === 'group-header') return type === 'group-header';
+    return type === 'list' || type === 'group-drop';
+  });
+
+  const scoped = { ...args, droppableContainers };
+  const pointer = pointerWithin(scoped);
+  if (pointer.length > 0) return pointer;
+  return closestCenter(scoped);
+};
 
 /** 侧栏里的单个列表：整行可拖拽，点击仍然是导航。 */
 function SortableListButton({
@@ -42,6 +75,7 @@ function SortableListButton({
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: list.id,
+    data: { type: 'list', groupId: list.groupId ?? null } satisfies ListDragData,
   });
 
   return (
@@ -70,8 +104,162 @@ function SortableListButton({
   );
 }
 
+/** 侧栏里的一个分组：组头可拖拽排序、可折叠，组体接收列表拖入。 */
+function GroupSection({
+  section,
+  collapsed,
+  view,
+  counts,
+  onNavigate,
+  onToggleCollapse,
+  onRename,
+  onDelete,
+  draggedRef,
+}: {
+  section: SidebarGroupSection;
+  collapsed: boolean;
+  view: View;
+  counts: Record<string, number>;
+  onNavigate: (view: View) => void;
+  onToggleCollapse: (groupId: string) => void;
+  onRename: (groupId: string, name: string) => void;
+  onDelete: (groupId: string) => void;
+  draggedRef: { current: boolean };
+}) {
+  const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: section.group.id,
+    data: { type: 'group-header' } satisfies GroupHeaderDragData,
+  });
+  const { setNodeRef: setDropRef } = useDroppable({
+    id: `group-drop:${section.group.id}`,
+    data: { type: 'group-drop', groupId: section.group.id } satisfies GroupDropData,
+  });
+
+  const memberCount = section.lists.reduce((sum, list) => sum + (counts[list.id] ?? 0), 0);
+
+  if (editing) {
+    // 重命名期间不参与拖拽：一个普通输入行，Enter / blur 提交、Escape 还原
+    return (
+      <li className="sidebar-group is-editing">
+        <input
+          className="group-rename-input"
+          key={section.group.name}
+          defaultValue={section.group.name}
+          maxLength={LIMITS.groupName}
+          autoFocus
+          aria-label={t('group.rename')}
+          onBlur={(event) => {
+            setEditing(false);
+            const value = event.currentTarget.value.trim();
+            if (value && value !== section.group.name) onRename(section.group.id, value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              event.currentTarget.blur();
+            } else if (event.key === 'Escape') {
+              event.currentTarget.value = section.group.name;
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      </li>
+    );
+  }
+
+  return (
+    <li
+      ref={setDropRef}
+      className={`sidebar-group${collapsed ? ' is-collapsed' : ''}`}
+    >
+      <div
+        ref={setNodeRef}
+        className={`group-header${isDragging ? ' is-dragging' : ''}`}
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+      >
+        {/* 折叠是独立的键盘可达入口：组名按钮的 Enter 被 KeyboardSensor 占用为拖拽 */}
+        <button
+          type="button"
+          className="group-chevron-btn"
+          aria-expanded={!collapsed}
+          aria-label={t('group.toggleCollapse')}
+          onClick={() => {
+            if (draggedRef.current) return;
+            onToggleCollapse(section.group.id);
+          }}
+        >
+          <Icon name="chevron" size={14} className="group-chevron" />
+        </button>
+        <button
+          type="button"
+          className="group-toggle"
+          onClick={() => {
+            if (draggedRef.current) return;
+            onToggleCollapse(section.group.id);
+          }}
+          {...attributes}
+          {...listeners}
+        >
+          <span className="group-name">{section.group.name}</span>
+          {memberCount > 0 ? <span className="list-count">{memberCount}</span> : null}
+        </button>
+        <span className="group-actions">
+          <button
+            type="button"
+            className="icon-btn group-action"
+            aria-label={t('group.rename')}
+            onClick={() => setEditing(true)}
+          >
+            <Icon name="pencil" size={13} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn group-action"
+            aria-label={t('group.delete')}
+            onClick={() => {
+              if (draggedRef.current) return;
+              if (window.confirm(t('group.deleteConfirm', { name: section.group.name }))) {
+                onDelete(section.group.id);
+              }
+            }}
+          >
+            <Icon name="trash" size={13} />
+          </button>
+        </span>
+      </div>
+      {!collapsed ? (
+        <SortableContext
+          items={section.lists.map((list) => list.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <ul className="sidebar-group-lists">
+            {section.lists.map((list) => (
+              <SortableListButton
+                key={list.id}
+                list={list}
+                active={view.kind === 'list' && view.id === list.id}
+                count={counts[list.id] ?? 0}
+                onNavigate={onNavigate}
+                draggedRef={draggedRef}
+              />
+            ))}
+            {section.lists.length === 0 ? (
+              <li className="group-empty" aria-hidden="true">
+                {t('group.empty')}
+              </li>
+            ) : null}
+          </ul>
+        </SortableContext>
+      ) : null}
+    </li>
+  );
+}
+
 export function Sidebar({
   lists,
+  groups,
   counts,
   plannedCount,
   importantCount,
@@ -79,9 +267,15 @@ export function Sidebar({
   open,
   onNavigate,
   onNewList,
+  onNewGroup,
   onReorderList,
+  onSetListGroup,
+  onReorderGroup,
+  onRenameGroup,
+  onDeleteGroup,
 }: {
   lists: ListRow[];
+  groups: GroupRow[];
   counts: Record<string, number>;
   /** 「计划内」入口的未完成计数；与 PlannedView 的任务总数同口径 */
   plannedCount: number;
@@ -91,15 +285,43 @@ export function Sidebar({
   open: boolean;
   onNavigate: (view: View) => void;
   onNewList: (name: string) => void;
+  onNewGroup: (name: string) => void;
   onReorderList: (id: string, previousKey: string | null, nextKey: string | null) => void;
+  onSetListGroup: (
+    id: string,
+    groupId: string | null,
+    previousKey: string | null,
+    nextKey: string | null,
+  ) => void;
+  onReorderGroup: (id: string, previousKey: string | null, nextKey: string | null) => void;
+  onRenameGroup: (id: string, name: string) => void;
+  onDeleteGroup: (id: string) => void;
 }) {
   const { t } = useI18n();
   const [newListName, setNewListName] = useState('');
+  const [newGroupName, setNewGroupName] = useState('');
   const sensors = useSortableSensors();
   const draggedRef = useRef(false);
   const branding = useBranding();
 
-  const submit = (event: FormEvent) => {
+  // 分节是纯计算：未分组在上、分组在下，悬空 groupId 兜底为未分组
+  const sections = useMemo(() => groupSidebarLists(lists, groups), [lists, groups]);
+
+  // 折叠状态只存本机
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => readCollapsedGroupIds());
+  const toggleCollapse = (groupId: string) => {
+    const next = new Set(collapsedIds);
+    if (next.has(groupId)) {
+      next.delete(groupId);
+    } else {
+      next.add(groupId);
+    }
+    setCollapsedIds(next);
+    // 副作用放在 setState 之外：updater 必须保持纯函数（StrictMode 会双调）
+    writeCollapsedGroupIds(next);
+  };
+
+  const submitList = (event: FormEvent) => {
     event.preventDefault();
     const name = newListName.trim();
     if (!name) return;
@@ -107,19 +329,72 @@ export function Sidebar({
     onNewList(name);
   };
 
+  const submitGroup = (event: FormEvent) => {
+    event.preventDefault();
+    const name = newGroupName.trim();
+    if (!name) return;
+    setNewGroupName('');
+    onNewGroup(name);
+  };
+
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
-    if (!over || active.id === over.id) return;
+    if (!over) return;
+    const activeData = active.data.current as ListDragData | GroupHeaderDragData | undefined;
 
-    const oldIndex = lists.findIndex((list) => list.id === active.id);
-    const newIndex = lists.findIndex((list) => list.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
+    // 组拖组：组间重排
+    if (activeData?.type === 'group-header') {
+      if (over.id === active.id) return;
+      const fromIndex = sections.groups.findIndex((s) => s.group.id === active.id);
+      const toIndex = sections.groups.findIndex((s) => s.group.id === over.id);
+      if (fromIndex < 0 || toIndex < 0) return;
+      const reordered = arrayMove(sections.groups, fromIndex, toIndex);
+      const previousKey = toIndex > 0 ? reordered[toIndex - 1]!.group.orderKey : null;
+      const nextKey =
+        toIndex < reordered.length - 1 ? reordered[toIndex + 1]!.group.orderKey : null;
+      onReorderGroup(String(active.id), previousKey, nextKey);
+      return;
+    }
 
-    const reordered = arrayMove(lists, oldIndex, newIndex);
-    const moved = reordered[newIndex]!;
-    const previousKey = newIndex > 0 ? reordered[newIndex - 1]!.orderKey : null;
-    const nextKey = newIndex < reordered.length - 1 ? reordered[newIndex + 1]!.orderKey : null;
-    onReorderList(moved.id, previousKey, nextKey);
+    if (activeData?.type !== 'list') return;
+    const listId = String(active.id);
+    const overId = String(over.id);
+    if (overId === listId) return;
+    const overData = over.data.current as ListDragData | GroupDropData | undefined;
+
+    // 落点是分组容器（含折叠组的组头区域）：追加到该组末尾
+    if (overData?.type === 'group-drop') {
+      const groupId = overData.groupId;
+      const members = sections.groups.find((s) => s.group.id === groupId)?.lists ?? [];
+      const previousKey = members.length > 0 ? members[members.length - 1]!.orderKey : null;
+      onSetListGroup(listId, groupId, previousKey, null);
+      return;
+    }
+
+    // 落点是另一个列表项：同区重排或跨区移动
+    const destGroupId = overData?.type === 'list' ? overData.groupId : null;
+    const destZone =
+      destGroupId === null
+        ? sections.ungrouped
+        : (sections.groups.find((s) => s.group.id === destGroupId)?.lists ?? []);
+    const overIndex = destZone.findIndex((list) => list.id === overId);
+    if (overIndex < 0) return;
+
+    if ((activeData.groupId ?? null) === destGroupId) {
+      const fromIndex = destZone.findIndex((list) => list.id === listId);
+      if (fromIndex < 0 || fromIndex === overIndex) return;
+      const reordered = arrayMove(destZone, fromIndex, overIndex);
+      const previousKey = overIndex > 0 ? reordered[overIndex - 1]!.orderKey : null;
+      const nextKey = overIndex < reordered.length - 1 ? reordered[overIndex + 1]!.orderKey : null;
+      onReorderList(listId, previousKey, nextKey);
+      return;
+    }
+
+    // 跨区移动：插到落点列表的位置（它让位下移）
+    const insertIndex = overIndex;
+    const previousKey = insertIndex > 0 ? destZone[insertIndex - 1]!.orderKey : null;
+    const nextKey = insertIndex < destZone.length ? destZone[insertIndex]!.orderKey : null;
+    onSetListGroup(listId, destGroupId, previousKey, nextKey);
   };
 
   return (
@@ -173,7 +448,7 @@ export function Sidebar({
       <DndContext
         id="sidebar-lists"
         sensors={sensors}
-        collisionDetection={closestCenter}
+        collisionDetection={sidebarCollisionDetection}
         onDragStart={() => {
           draggedRef.current = true;
         }}
@@ -188,9 +463,12 @@ export function Sidebar({
           draggedRef.current = false;
         }}
       >
-        <SortableContext items={lists.map((list) => list.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext
+          items={sections.ungrouped.map((list) => list.id)}
+          strategy={verticalListSortingStrategy}
+        >
           <ul className="sidebar-lists">
-            {lists.map((list) => (
+            {sections.ungrouped.map((list) => (
               <SortableListButton
                 key={list.id}
                 list={list}
@@ -202,9 +480,33 @@ export function Sidebar({
             ))}
           </ul>
         </SortableContext>
+
+        {sections.groups.length > 0 ? (
+          <SortableContext
+            items={sections.groups.map((section) => section.group.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <ul className="sidebar-groups">
+              {sections.groups.map((section) => (
+                <GroupSection
+                  key={section.group.id}
+                  section={section}
+                  collapsed={collapsedIds.has(section.group.id)}
+                  view={view}
+                  counts={counts}
+                  onNavigate={onNavigate}
+                  onToggleCollapse={toggleCollapse}
+                  onRename={onRenameGroup}
+                  onDelete={onDeleteGroup}
+                  draggedRef={draggedRef}
+                />
+              ))}
+            </ul>
+          </SortableContext>
+        ) : null}
       </DndContext>
 
-      <form className="new-list" onSubmit={submit}>
+      <form className="new-list" onSubmit={submitList}>
         <Icon name="plus" size={16} />
         <input
           value={newListName}
@@ -212,6 +514,18 @@ export function Sidebar({
           onChange={(event) => setNewListName(event.target.value)}
           placeholder={t('sidebar.newList')}
           aria-label={t('sidebar.newList')}
+          autoComplete="off"
+        />
+      </form>
+
+      <form className="new-list new-group" onSubmit={submitGroup}>
+        <Icon name="plus" size={16} />
+        <input
+          value={newGroupName}
+          maxLength={LIMITS.groupName}
+          onChange={(event) => setNewGroupName(event.target.value)}
+          placeholder={t('sidebar.newGroup')}
+          aria-label={t('sidebar.newGroup')}
           autoComplete="off"
         />
       </form>

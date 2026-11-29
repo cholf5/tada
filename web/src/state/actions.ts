@@ -11,6 +11,17 @@ export interface AppActions {
   deleteList(id: string): Promise<void>;
   reorderList(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
 
+  createGroup(name: string): Promise<string | null>;
+  renameGroup(id: string, name: string): Promise<void>;
+  deleteGroup(id: string): Promise<void>;
+  reorderGroup(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
+  setListGroup(
+    id: string,
+    groupId: string | null,
+    previousKey: string | null,
+    nextKey: string | null,
+  ): Promise<void>;
+
   createTask(listId: string, title: string, dueAt?: string | null): Promise<string | null>;
   createSubtask(parentId: string, title: string): Promise<string | null>;
   updateTask(id: string, patch: TaskPatch): Promise<void>;
@@ -37,6 +48,13 @@ export function useActions(deps: RepoDeps, engine: SyncEngine): AppActions {
       deleteList: (id) => notify(repo.deleteList(deps, id)),
       reorderList: (id, previousKey, nextKey) =>
         notify(repo.reorderList(deps, id, previousKey, nextKey)),
+      createGroup: (name) => notify(repo.createGroup(deps, name)),
+      renameGroup: (id, name) => notify(repo.renameGroup(deps, id, name)),
+      deleteGroup: (id) => notify(repo.deleteGroup(deps, id)),
+      reorderGroup: (id, previousKey, nextKey) =>
+        notify(repo.reorderGroup(deps, id, previousKey, nextKey)),
+      setListGroup: (id, groupId, previousKey, nextKey) =>
+        notify(repo.setListGroup(deps, id, groupId, previousKey, nextKey)),
       createTask: (listId, title, dueAt) =>
         notify(repo.createTask(deps, listId, title, { dueAt: dueAt ?? null })),
       createSubtask: (parentId, title) => notify(repo.createSubtask(deps, parentId, title)),

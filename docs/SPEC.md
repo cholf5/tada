@@ -14,6 +14,7 @@
 ### 做
 
 - 列表：新建、重命名、换色、删除、拖拽排序
+- 列表分组：新建、重命名、删除（组内列表回到顶层）、折叠（只存本机）、组间拖拽排序、列表拖进 / 拖出分组
 - 任务：快速新建、行内改标题、备注、截止日期、完成/取消完成、星标、删除、拖拽排序、移动到其他列表
 - 子任务：任务详情内添加、勾选、删除，最多一层；父任务行显示完成进度
 - 视图：侧栏全部列表、单列表、今天（含逾期）、计划内、重要（星标）、已完成折叠区
@@ -34,7 +35,7 @@
 - 多用户、共享列表、任务分配
 - 附件、评论、活动流
 - 数据导入恢复（导出 JSON 备份已提供；导入不算验收项）
-- 列表分组：作者在 MS To Do 里用分组「混乱远大于收益」，不为想象中的人群扩大范围
+- 嵌套分组（组中组）：分组一层封顶，与 MS To Do 一致
 - 重复任务：完成时生成下一期属于日历语义，与「提醒不做」是近亲，等真实痛点
 - 任务类别：列表 + 颜色已近似覆盖，单用户再叠一层分类是负担
 - 网格视图：展示收益低，移动端适配成本不小
@@ -48,12 +49,23 @@ lists
   id           string  PK
   name         string
   color        string | null
+  groupId      string | null   // 所属分组；同步协议中为可选字段，缺省视为未分组（旧数据校验通过）
   orderKey     string
   hlc          string
   createdAt    string  ISO
   updatedAt    string  ISO
   deleted      0 | 1
   remote       0 | 1   // 是否进过推送负载或从服务端拉取过（决定删除是否推墓碑）
+
+groups               // 列表分组；一层封顶（组中组不做），无颜色字段
+  id           string  PK
+  name         string
+  orderKey     string
+  hlc          string
+  createdAt    string  ISO
+  updatedAt    string  ISO
+  deleted      0 | 1
+  remote       0 | 1   // 同上
 
 tasks
   id           string  PK
@@ -83,21 +95,21 @@ meta           // key-value
 
 outbox         // 按行折叠的待推送队列
   key          string  PK   // `${entity}:${rowId}`
-  entity       'lists' | 'tasks'
+  entity       'lists' | 'groups' | 'tasks'
   rowId        string
   hlc          string
   queuedAt     number
 
 quarantine     // 被服务端 4xx 永久拒绝、已跳过同步的毒丸条目
   key            string  PK   // 与 outbox 相同的 `${entity}:${rowId}`
-  entity         'lists' | 'tasks'
+  entity         'lists' | 'groups' | 'tasks'
   rowId          string
   hlc            string
   reason         string
   quarantinedAt  number
 ```
 
-索引：`tasks.listId`、`tasks.parentId`、`tasks.done`、`tasks.orderKey`、`lists.orderKey`、`outbox.queuedAt`、`quarantine.quarantinedAt`。
+索引：`tasks.listId`、`tasks.parentId`、`tasks.done`、`tasks.orderKey`、`lists.orderKey`、`groups.orderKey`、`outbox.queuedAt`、`quarantine.quarantinedAt`。
 
 ## 同步引擎
 
@@ -162,7 +174,7 @@ quarantine     // 被服务端 4xx 永久拒绝、已跳过同步的毒丸条目
 移动优先，最小宽度 320px。
 
 - **布局**：桌面左侧固定侧栏 + 中间列表 + 选中任务时的右侧固定宽详情面板（三列，无选中时无右栏）；移动端侧栏仍为抽屉、任务详情为全屏页，顶栏左侧汉堡按钮
-- **侧栏**：今天、计划内、重要、全部、分隔线、每个列表（色点 + 名称 + 未完成数）、底部「新建列表」
+- **侧栏**：今天、计划内、重要、全部、分隔线、未分组列表（色点 + 名称 + 未完成数）、各分组（名称 + 未完成数合计，可折叠 / 重命名 / 删除，组内列表缩进显示）、底部「新建列表」「新建分组」
 - **单列表页**：标题、任务数、快速添加框（回车创建并保持焦点）、未完成任务、已完成折叠区
 - **任务行**：拖拽手柄、复选框、标题（点击进入编辑/详情）、截止日期 chip（逾期红色）、备注图标、星标按钮、更多菜单（移动列表、删除）
 - **子任务**：任务详情内显示清单与 `已完成/总数`，回车添加、勾选完成、点击标题打开子任务详情、悬停删除；子任务详情可回跳父任务。父任务行显示 `2/5` 进度 chip，只在详情里展开子任务
@@ -184,7 +196,7 @@ quarantine     // 被服务端 4xx 永久拒绝、已跳过同步的毒丸条目
 - 新任务插到列表顶部
 - 拖拽只改被移动的那一行
 - 子任务追加到现有子任务末尾，顺序同样用 `orderKey`
-- 列表排序同规则
+- 列表排序同规则；分组排序同规则，组间顺序独立于列表（未分组列表在上、分组按自身 orderKey 排在下，两组之间不交错）
 
 ## PWA
 
@@ -207,6 +219,7 @@ quarantine     // 被服务端 4xx 永久拒绝、已跳过同步的毒丸条目
 - 排序 key：头部、尾部、中间插入
 - 子任务：创建与追加顺序、级联完成、级联删除（物理 / 墓碑）、父任务移动携带子任务、拒绝嵌套
 - 视图聚合纯函数：计划内按日期分组（逾期 / 今天 / 明天 / 本周 / 以后）、重要按星标过滤；任务标题中的 URL 解析
+- 侧栏分组纯函数：未分组在上、分组按 orderKey 排序、组内按 orderKey 排序；悬空 / 已删除的 groupId 回退为未分组
 - relay：真实 `schema.sql` 上的配对 / push / pull / LWW / 墓碑，以及完整 HTTP 层的两台客户端同步闭环
 
 UI 组件测试不强制。
@@ -231,6 +244,9 @@ UI 组件测试不强制。
 - 子任务不出星标（跟随父任务）。
 - 重要视图不支持拖拽排序（跨列表没有统一的 orderKey）。
 - 多设备混跑新旧客户端时，星标可能被旧版本整行覆盖丢失，PWA 自动更新后收敛。
+- 多设备混跑新旧客户端时，列表的分组归属（groupId）可能被旧版本整行覆盖丢失，PWA 自动更新后收敛。
+- 旧版中继不认识 `groups` 实体，对含它的整批 push 返回 400：客户端会把批次拆成逐条重试，其余改动照常上传，`groups` 条目进入隔离区（设置页显示「N 条数据不合法，已跳过」）。升级中继后，被隔离的分组**不会自动重推**——需要设置页「重新上传本地数据」或重新编辑该分组才会重推，「清除提示」只删除提示、不重推。因此部署顺序仍是「先更新中继，再更新客户端」，可完全避开此窗口。旧客户端收到 `groups` 实体的 pull 数据会静默跳过，不受影响。
+- 列表分组的折叠状态只存本机（localStorage），不参与同步。
 - 任务行内重命名在「更多 → 重命名」；单击标题仍然打开详情，两者不冲突。
 - 本地数据只有 IndexedDB 一份。启动时会尝试申请持久化存储，设置页显示结果并提供 JSON 导出备份；导入恢复尚未实现。清理站点数据、浏览器回收空间或 iOS 长期不用都可能丢失本地数据（已连接中继时服务端还有一份）。
 - 配对码过期超过一天后会在下一次配对或生成配对码时清理。配对接口没有单独做 IP 限流：码是 40 bit、10 分钟过期，在线暴力枚举不可行；如需更严格可在 Cloudflare 层加 Rate Limiting 规则。

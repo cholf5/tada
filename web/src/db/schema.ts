@@ -16,6 +16,24 @@ export interface ListRow {
   id: string;
   name: string;
   color: string | null;
+  /**
+   * 所属分组（侧栏分组显示）。可选是有意的：
+   * - 旧版本写入的 IndexedDB 行没有这个字段，读出来是 undefined，读取处统一 `?? null` 归一为未分组；
+   * - 不新增 Dexie 索引——分组聚合走内存过滤，数据量小。
+   */
+  groupId?: string | null;
+  orderKey: string;
+  hlc: string;
+  createdAt: string;
+  updatedAt: string;
+  deleted: Flag;
+  remote: Flag;
+}
+
+/** 列表分组：一层封顶（组中组不做），无颜色字段 */
+export interface GroupRow {
+  id: string;
+  name: string;
   orderKey: string;
   hlc: string;
   createdAt: string;
@@ -69,7 +87,7 @@ export interface MetaRow {
 export interface OutboxRow {
   /** `${entity}:${rowId}` */
   key: string;
-  entity: 'lists' | 'tasks';
+  entity: 'lists' | 'groups' | 'tasks';
   rowId: string;
   hlc: string;
   queuedAt: number;
@@ -84,7 +102,7 @@ export interface OutboxRow {
 export interface QuarantineRow {
   /** 与 outbox 相同的 `${entity}:${rowId}` */
   key: string;
-  entity: 'lists' | 'tasks';
+  entity: 'lists' | 'groups' | 'tasks';
   rowId: string;
   hlc: string;
   reason: string;
@@ -93,6 +111,7 @@ export interface QuarantineRow {
 
 export class TadaDb extends Dexie {
   lists!: Table<ListRow, string>;
+  groups!: Table<GroupRow, string>;
   tasks!: Table<TaskRow, string>;
   meta!: Table<MetaRow, string>;
   outbox!: Table<OutboxRow, string>;
@@ -118,6 +137,15 @@ export class TadaDb extends Dexie {
     // v3：子任务按 parentId 建索引（顶层任务 parentId 为 null，不进索引）
     this.version(3).stores({
       lists: 'id, orderKey',
+      tasks: 'id, listId, parentId, done, orderKey',
+      meta: 'key',
+      outbox: 'key, queuedAt',
+      quarantine: 'key, quarantinedAt',
+    });
+    // v4：新增 groups 表（列表分组）。lists.groupId 不建索引——分组聚合走内存过滤
+    this.version(4).stores({
+      lists: 'id, orderKey',
+      groups: 'id, orderKey',
       tasks: 'id, listId, parentId, done, orderKey',
       meta: 'key',
       outbox: 'key, queuedAt',

@@ -8,6 +8,19 @@ export interface ListDbRow {
   id: string;
   name: string;
   color: string | null;
+  /** Worker 已更新但 D1 还没跑 ALTER TABLE 时，SELECT * 里没有这一列，读出来是 undefined */
+  group_id?: string | null;
+  order_key: string;
+  hlc: string;
+  seq: number;
+  deleted: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GroupDbRow {
+  id: string;
+  name: string;
   order_key: string;
   hlc: string;
   seq: number;
@@ -36,8 +49,9 @@ export interface TaskDbRow {
 }
 
 export type SeqListChange = WireChange<'lists'> & { seq: number };
+export type SeqGroupChange = WireChange<'groups'> & { seq: number };
 export type SeqTaskChange = WireChange<'tasks'> & { seq: number };
-export type SeqWireChange = SeqListChange | SeqTaskChange;
+export type SeqWireChange = SeqListChange | SeqGroupChange | SeqTaskChange;
 
 export interface PullPage {
   changes: SeqWireChange[];
@@ -55,6 +69,24 @@ export function toListChange(row: ListDbRow): SeqListChange {
     data: {
       name: row.name,
       color: row.color,
+      // 列不存在（未迁移）或为 NULL 时统一为 null：未分组，而不是把 undefined 漏进响应
+      groupId: row.group_id ?? null,
+      orderKey: row.order_key,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    },
+  };
+}
+
+export function toGroupChange(row: GroupDbRow): SeqGroupChange {
+  return {
+    entity: 'groups',
+    id: row.id,
+    hlc: row.hlc,
+    deleted: row.deleted !== 0,
+    seq: row.seq,
+    data: {
+      name: row.name,
       orderKey: row.order_key,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
@@ -103,9 +135,10 @@ function rowsAfter<T extends { seq: number }>(
     .slice(0, limit + 1);
 }
 
-/** 纯函数：合并两张表的增量行，游标与 hasMore 只依赖这里的输入。 */
+/** 纯函数：合并三张表的增量行，游标与 hasMore 只依赖这里的输入。 */
 export function mergePullPage(
   lists: readonly ListDbRow[],
+  groups: readonly GroupDbRow[],
   tasks: readonly TaskDbRow[],
   since: number,
   limit: number,
@@ -114,6 +147,7 @@ export function mergePullPage(
 
   const merged: SeqWireChange[] = [
     ...rowsAfter(lists, since, bounded).map(toListChange),
+    ...rowsAfter(groups, since, bounded).map(toGroupChange),
     ...rowsAfter(tasks, since, bounded).map(toTaskChange),
   ].sort((a, b) => a.seq - b.seq);
 

@@ -1,6 +1,6 @@
 import { LIMITS } from '@tada/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { liveLists, type RepoDeps } from '../db/repo';
+import { liveGroups, liveLists, type RepoDeps } from '../db/repo';
 import type { TadaDb, TaskRow } from '../db/schema';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
@@ -53,6 +53,7 @@ export function Workspace({
   const actions = useActions(deps, engine);
 
   const lists = useLive(() => liveLists(db), [db]) ?? [];
+  const groups = useLive(() => liveGroups(db), [db]) ?? [];
   const subtaskCounts = useSubtaskCounts(db);
   // 同一次全库扫描里顺带算出「计划内」与「重要」计数：口径与 PlannedView / ImportantView
   // 的任务总数一致，不另开全表遍历。
@@ -173,6 +174,23 @@ export function Workspace({
     nextKey: string | null,
   ) => {
     void actions.reorderList(id, previousKey, nextKey);
+  };
+
+  const handleSetListGroup = (
+    id: string,
+    groupId: string | null,
+    previousKey: string | null,
+    nextKey: string | null,
+  ) => {
+    void actions.setListGroup(id, groupId, previousKey, nextKey);
+  };
+
+  const handleReorderGroup = (
+    id: string,
+    previousKey: string | null,
+    nextKey: string | null,
+  ) => {
+    void actions.reorderGroup(id, previousKey, nextKey);
   };
 
   const renderView = () => {
@@ -309,6 +327,7 @@ export function Workspace({
     <div className="app">
       <Sidebar
         lists={lists}
+        groups={groups}
         counts={counts}
         plannedCount={plannedCount}
         importantCount={importantCount}
@@ -316,7 +335,12 @@ export function Workspace({
         open={drawerOpen}
         onNavigate={navigate}
         onNewList={handleNewList}
+        onNewGroup={(name) => void actions.createGroup(name)}
         onReorderList={handleReorderList}
+        onSetListGroup={handleSetListGroup}
+        onReorderGroup={handleReorderGroup}
+        onRenameGroup={(id, name) => void actions.renameGroup(id, name)}
+        onDeleteGroup={(id) => void actions.deleteGroup(id)}
       />
 
       <button

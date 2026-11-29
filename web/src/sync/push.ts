@@ -1,7 +1,7 @@
-import type { ListData, TaskData, WireChange } from '@tada/shared';
+import type { GroupData, ListData, TaskData, WireChange } from '@tada/shared';
 import type { Clock } from '../db/repo';
 import { splitOutboxKey } from '../db/repo';
-import type { TadaDb, ListRow, TaskRow } from '../db/schema';
+import type { TadaDb, GroupRow, ListRow, TaskRow } from '../db/schema';
 
 /** 本次实际发出的内容：key 用来回删 outbox，hlc 用来避免误删请求期间的新改动 */
 export interface SentEntry {
@@ -31,13 +31,24 @@ export interface PushDeps {
 
 /** meta 也必须进事务：行已被物理删除时会在事务里 clock.next() 并落盘水位 */
 function tables(db: TadaDb) {
-  return [db.lists, db.tasks, db.outbox, db.quarantine, db.meta];
+  return [db.lists, db.groups, db.tasks, db.outbox, db.quarantine, db.meta];
 }
 
 export function listData(row: ListRow): ListData {
   return {
     name: row.name,
     color: row.color,
+    // 旧行可能没有这个字段（undefined）：统一归一为 null，缺省即未分组
+    groupId: row.groupId ?? null,
+    orderKey: row.orderKey,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function groupData(row: GroupRow): GroupData {
+  return {
+    name: row.name,
     orderKey: row.orderKey,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -100,6 +111,26 @@ export async function collectPushBatch(deps: PushDeps): Promise<PushBatch> {
         continue;
       }
 
+      // groups 必须有显式分支：下面的兜底会把非 lists 一律当 tasks 处理
+      if (entry.entity === 'groups') {
+        const row = await db.groups.get(entry.rowId);
+        if (!row) {
+          const hlc = clock.next();
+          changes.push({ entity: 'groups', id: entry.rowId, hlc, deleted: true });
+          sent.push({ key: entry.key, hlc });
+          continue;
+        }
+        if (row.remote === 0) await db.groups.put({ ...row, remote: 1 });
+        const hlc = row.hlc;
+        if (row.deleted === 1) {
+          changes.push({ entity: 'groups', id: row.id, hlc, deleted: true });
+        } else {
+          changes.push({ entity: 'groups', id: row.id, hlc, deleted: false, data: groupData(row) });
+        }
+        sent.push({ key: entry.key, hlc });
+        continue;
+      }
+
       const row = await db.tasks.get(entry.rowId);
       if (!row) {
         const hlc = clock.next();
@@ -149,6 +180,9 @@ export async function applyPushAccepted(deps: PushDeps, sent: SentEntry[]): Prom
       if (entity === 'lists') {
         const row = await db.lists.get(rowId);
         if (row && row.remote === 0) await db.lists.put({ ...row, remote: 1 });
+      } else if (entity === 'groups') {
+        const row = await db.groups.get(rowId);
+        if (row && row.remote === 0) await db.groups.put({ ...row, remote: 1 });
       } else if (entity === 'tasks') {
         const row = await db.tasks.get(rowId);
         if (row && row.remote === 0) await db.tasks.put({ ...row, remote: 1 });

@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS lists (
   id         TEXT PRIMARY KEY,
   name       TEXT NOT NULL,
   color      TEXT,
+  -- 所属分组；可空 = 未分组。悬空引用合法（组先被删），不加外键
+  group_id   TEXT,
   order_key  TEXT NOT NULL,
   hlc        TEXT NOT NULL,
   seq        INTEGER NOT NULL,
@@ -37,6 +39,19 @@ CREATE TABLE IF NOT EXISTS lists (
   updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_lists_seq ON lists (seq);
+
+-- 列表分组：一层封顶（组中组不做），无颜色字段
+CREATE TABLE IF NOT EXISTS groups (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  order_key  TEXT NOT NULL,
+  hlc        TEXT NOT NULL,
+  seq        INTEGER NOT NULL,
+  deleted    INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_groups_seq ON groups (seq);
 
 CREATE TABLE IF NOT EXISTS tasks (
   id         TEXT PRIMARY KEY,

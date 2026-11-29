@@ -1,5 +1,6 @@
 import {
   formatHlc,
+  type GroupData,
   type ListData,
   type PullResponse,
   type TaskData,
@@ -26,6 +27,7 @@ afterEach(async () => {
 const TS = '2026-01-01T00:00:00.000Z';
 const LIST_A = '11111111-1111-4111-8111-111111111111';
 const LIST_B = '22222222-2222-4222-8222-222222222222';
+const GROUP_A = '44444444-4444-4444-8444-444444444444';
 const TASK_A = '33333333-3333-4333-8333-333333333333';
 
 function h(ms: number, counter = 0): string {
@@ -38,10 +40,12 @@ function listChange(options: {
   id?: string;
   deleted?: boolean;
   orderKey?: string;
+  groupId?: string | null;
 }): WireChange {
   const data: ListData = {
     name: options.name,
     color: null,
+    ...(options.groupId === undefined ? {} : { groupId: options.groupId }),
     orderKey: options.orderKey ?? 'a0',
     createdAt: TS,
     updatedAt: TS,
@@ -49,6 +53,28 @@ function listChange(options: {
   return {
     entity: 'lists',
     id: options.id ?? LIST_A,
+    hlc: options.hlc,
+    deleted: options.deleted ?? false,
+    data: options.deleted ? undefined : data,
+  };
+}
+
+function groupChange(options: {
+  hlc: string;
+  name: string;
+  id?: string;
+  deleted?: boolean;
+  orderKey?: string;
+}): WireChange {
+  const data: GroupData = {
+    name: options.name,
+    orderKey: options.orderKey ?? 'a0',
+    createdAt: TS,
+    updatedAt: TS,
+  };
+  return {
+    entity: 'groups',
+    id: options.id ?? GROUP_A,
     hlc: options.hlc,
     deleted: options.deleted ?? false,
     data: options.deleted ? undefined : data,
@@ -131,6 +157,31 @@ describe('pull 合并', () => {
 
     expect(applied).toBe(0);
     expect(await db.lists.count()).toBe(0);
+  });
+
+  it('groups 实体：写入、LWW 覆盖、墓碑标删', async () => {
+    await applyPullPage(db, [groupChange({ hlc: h(1000), name: '项目' })]);
+    expect((await db.groups.get(GROUP_A))?.name).toBe('项目');
+    expect((await db.groups.get(GROUP_A))?.remote).toBe(1);
+
+    // 更旧 / 相等不覆盖
+    await applyPullPage(db, [groupChange({ hlc: h(500), name: '旧' })]);
+    expect((await db.groups.get(GROUP_A))?.name).toBe('项目');
+
+    await applyPullPage(db, [groupChange({ hlc: h(2000), name: '新名' })]);
+    expect((await db.groups.get(GROUP_A))?.name).toBe('新名');
+
+    await applyPullPage(db, [groupChange({ hlc: h(3000), name: 'x', deleted: true })]);
+    expect((await db.groups.get(GROUP_A))?.deleted).toBe(1);
+  });
+
+  it('lists 行带 groupId 原样落库；不带 groupId 的旧数据归一为 null', async () => {
+    await applyPullPage(db, [listChange({ hlc: h(1000), name: '工作', groupId: GROUP_A })]);
+    expect((await db.lists.get(LIST_A))?.groupId).toBe(GROUP_A);
+
+    // 覆盖为「不带 groupId」的旧客户端版本：未分组
+    await applyPullPage(db, [listChange({ hlc: h(2000), name: '工作' })]);
+    expect((await db.lists.get(LIST_A))?.groupId).toBeNull();
   });
 
   it('远端更新覆盖本地时，删掉该行的 outbox 条目', async () => {

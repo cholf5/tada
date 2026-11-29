@@ -1,7 +1,7 @@
 import { LIMITS } from '@tada/shared';
 import { keyAtEnd, keyAtStart, keyBetween, maxKey, minKey } from './ordering';
 import { dropOutbox, enqueueOutbox, outboxKey, splitOutboxKey } from './outbox';
-import type { TadaDb, Flag, ListRow, TaskRow } from './schema';
+import type { TadaDb, Flag, GroupRow, ListRow, TaskRow } from './schema';
 import { newId } from '../lib/ids';
 
 export interface Clock {
@@ -44,7 +44,7 @@ function clipNotes(value: string | null | undefined): string | null {
  * 上面的事务里；漏掉 meta 会让 Dexie 抛 NotFoundError（曾被空 catch 吞掉，
  * 导致 lastHlc 从未真正写入）。
  */
-const ALL_TABLES = (db: TadaDb) => [db.lists, db.tasks, db.outbox, db.meta] as const;
+const ALL_TABLES = (db: TadaDb) => [db.lists, db.groups, db.tasks, db.outbox, db.meta] as const;
 
 /* ------------------------------------------------------------------ *
  * 列表
@@ -166,6 +166,133 @@ export async function deleteList(deps: RepoDeps, id: string): Promise<void> {
       if (task.deleted === 1) continue;
       await deleteTaskInTransaction(deps, task);
     }
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * 分组
+ * ------------------------------------------------------------------ */
+
+export async function createGroup(deps: RepoDeps, name: string): Promise<string | null> {
+  const trimmed = clip(name.trim(), LIMITS.groupName);
+  if (trimmed === '') return null;
+
+  const { db, clock } = deps;
+  const id = newId();
+  const last = await db.groups.orderBy('orderKey').last();
+  const orderKey = keyAtEnd(last?.orderKey ?? null);
+  const ts = timestamp(deps);
+
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const hlc = clock.next();
+    const row: GroupRow = {
+      id,
+      name: trimmed,
+      orderKey,
+      hlc,
+      createdAt: ts,
+      updatedAt: ts,
+      deleted: 0,
+      remote: 0,
+    };
+    await db.groups.put(row);
+    await enqueueOutbox(db, 'groups', id, hlc);
+  });
+
+  return id;
+}
+
+export async function renameGroup(deps: RepoDeps, id: string, name: string): Promise<void> {
+  const trimmed = clip(name.trim(), LIMITS.groupName);
+  if (trimmed === '') return;
+
+  const { db, clock } = deps;
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const row = await db.groups.get(id);
+    if (!row || row.deleted === 1 || row.name === trimmed) return;
+    const hlc = clock.next();
+    await db.groups.put({ ...row, name: trimmed, hlc, updatedAt: timestamp(deps) });
+    await enqueueOutbox(db, 'groups', id, hlc);
+  });
+}
+
+export async function reorderGroup(
+  deps: RepoDeps,
+  id: string,
+  previousKey: string | null,
+  nextKey: string | null,
+): Promise<void> {
+  const { db, clock } = deps;
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const row = await db.groups.get(id);
+    if (!row || row.deleted === 1) return;
+    const orderKey = keyBetween(previousKey, nextKey);
+    if (orderKey === row.orderKey) return;
+    const hlc = clock.next();
+    await db.groups.put({ ...row, orderKey, hlc, updatedAt: timestamp(deps) });
+    await enqueueOutbox(db, 'groups', id, hlc);
+  });
+}
+
+/**
+ * 删除分组：组内列表全部回到未分组，不删列表。
+ *
+ * - 从未上传过的分组：本地物理删除，不产生网络流量；
+ * - 已上传过的分组：写墓碑（服务端不级联清 groupId，各端删组时自己归位组内列表）；
+ * - 组内列表逐个清 groupId，各自新 hlc、入 outbox，全部在同一个 Dexie 事务里完成。
+ */
+export async function deleteGroup(deps: RepoDeps, id: string): Promise<void> {
+  const { db, clock } = deps;
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const row = await db.groups.get(id);
+    if (!row) return;
+
+    // 先收集成员再动组行：事务内两次查询之间不会有其他写入
+    const members = await db.lists.filter((list) => list.deleted === 0 && list.groupId === id).toArray();
+
+    if (row.remote === 0) {
+      await db.groups.delete(id);
+      await dropOutbox(db, 'groups', id);
+    } else {
+      const hlc = clock.next();
+      await db.groups.put({ ...row, deleted: 1, hlc, updatedAt: timestamp(deps) });
+      await enqueueOutbox(db, 'groups', id, hlc);
+    }
+
+    for (const list of members) {
+      const hlc = clock.next();
+      await db.lists.put({ ...list, groupId: null, hlc, updatedAt: timestamp(deps) });
+      await enqueueOutbox(db, 'lists', list.id, hlc);
+    }
+  });
+}
+
+/**
+ * 把列表移进 / 移出分组，同时落位：一次写、一个 hlc、一条 outbox。
+ *
+ * groupId 非空但组不存在或已删除时不写——对端并发删组的竞态下，
+ * 宁可让这次拖动落空，也不写出悬空引用。
+ */
+export async function setListGroup(
+  deps: RepoDeps,
+  id: string,
+  groupId: string | null,
+  previousKey: string | null,
+  nextKey: string | null,
+): Promise<void> {
+  const { db, clock } = deps;
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const row = await db.lists.get(id);
+    if (!row || row.deleted === 1) return;
+    if (groupId !== null) {
+      const group = await db.groups.get(groupId);
+      if (!group || group.deleted === 1) return;
+    }
+    const orderKey = keyBetween(previousKey, nextKey);
+    if (row.groupId === groupId && orderKey === row.orderKey) return;
+    const hlc = clock.next();
+    await db.lists.put({ ...row, groupId, orderKey, hlc, updatedAt: timestamp(deps) });
+    await enqueueOutbox(db, 'lists', id, hlc);
   });
 }
 
@@ -488,6 +615,12 @@ async function deleteTaskInTransaction(
 /** 未删除列表，按 orderKey 排序 */
 export async function liveLists(db: TadaDb): Promise<ListRow[]> {
   const rows = await db.lists.orderBy('orderKey').toArray();
+  return rows.filter((row) => row.deleted === 0);
+}
+
+/** 未删除分组，按 orderKey 排序 */
+export async function liveGroups(db: TadaDb): Promise<GroupRow[]> {
+  const rows = await db.groups.orderBy('orderKey').toArray();
   return rows.filter((row) => row.deleted === 0);
 }
 

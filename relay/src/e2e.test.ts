@@ -23,7 +23,12 @@ function h(ms: number): string {
   return formatHlc({ ms, counter: 0, device: 'e2e01' });
 }
 
-function listChange(options: { hlc: string; name: string; deleted?: boolean }): WireChange {
+function listChange(options: {
+  hlc: string;
+  name: string;
+  deleted?: boolean;
+  groupId?: string;
+}): WireChange {
   return {
     entity: 'lists',
     id: LIST_ID,
@@ -34,6 +39,7 @@ function listChange(options: { hlc: string; name: string; deleted?: boolean }): 
       : {
           name: options.name,
           color: null,
+          ...(options.groupId === undefined ? {} : { groupId: options.groupId }),
           orderKey: 'a0',
           createdAt: TS,
           updatedAt: TS,
@@ -348,6 +354,50 @@ describe('HTTP + 真实 SQLite 的同步闭环', () => {
     );
     expect((starred?.data as { starred?: boolean } | undefined)?.starred).toBe(true);
     expect((plain?.data as { starred?: boolean } | undefined)?.starred).toBe(false);
+  });
+
+  it('groups 实体与 lists.groupId 通过 HTTP 往返（TC-G03）', async () => {
+    await insertCode(CODE_A);
+    const token = await pair(CODE_A, '分组设备');
+
+    const GROUP_ID = '44444444-4444-4444-8444-444444444444';
+
+    // 建组 + 挂一个带 groupId 的列表
+    expect(
+      (
+        await push(token, [
+          {
+            entity: 'groups',
+            id: GROUP_ID,
+            hlc: h(1000),
+            deleted: false,
+            data: { name: '项目', orderKey: 'a0', createdAt: TS, updatedAt: TS },
+          },
+          listChange({ hlc: h(1001), name: '工作', groupId: GROUP_ID }),
+        ])
+      ).status,
+    ).toBe(200);
+
+    const page = await pull(token, 0);
+    expect(page.changes).toHaveLength(2);
+    const group = page.changes.find((change) => change.entity === 'groups');
+    expect(group?.data).toMatchObject({ name: '项目', orderKey: 'a0' });
+    const list = page.changes.find((change) => change.entity === 'lists');
+    expect((list?.data as { groupId?: string | null } | undefined)?.groupId).toBe(GROUP_ID);
+
+    // 删组只推组墓碑：中继不级联清 groupId，列表归位由客户端处理
+    expect(
+      (await push(token, [{ entity: 'groups', id: GROUP_ID, hlc: h(2000), deleted: true }]))
+        .status,
+    ).toBe(200);
+    const second = await pull(token, 2);
+    expect(second.changes).toHaveLength(1);
+    expect(second.changes[0]).toMatchObject({
+      entity: 'groups',
+      id: GROUP_ID,
+      deleted: true,
+      hlc: h(2000),
+    });
   });
 
   it('实例品牌：写接口要 token，读接口与 manifest 跟随变化', async () => {

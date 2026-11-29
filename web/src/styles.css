@@ -231,6 +231,141 @@ button {
   color: var(--text-secondary);
 }
 
+/* 侧栏分组：组头可折叠、可拖拽，组体接收列表拖入 */
+.sidebar-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-group {
+  list-style: none;
+}
+
+.sidebar-group > .group-header {
+  margin: 0 2px;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.group-header.is-dragging {
+  opacity: 0.5;
+  position: relative;
+  z-index: 2;
+}
+
+/* 折叠按钮独立于组名按钮：键盘可达（组名按钮的 Enter 被 KeyboardSensor 占用为拖拽） */
+.group-chevron-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.group-chevron-btn:hover {
+  background: var(--surface-muted);
+}
+
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 8px 7px 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  /* 纵向滚动仍然交给浏览器；长按由 TouchSensor 接管拖拽 */
+  touch-action: pan-y;
+}
+
+.group-toggle:hover {
+  background: var(--surface-muted);
+}
+
+/* 展开时朝下、折叠时朝右：同一枚 chevron 靠旋转表达两态 */
+.group-chevron {
+  flex: 0 0 auto;
+  transform: rotate(90deg);
+  transition: transform var(--transition);
+}
+
+.sidebar-group.is-collapsed .group-chevron {
+  transform: rotate(0deg);
+}
+
+.group-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-actions {
+  display: flex;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.group-action {
+  width: 24px;
+  height: 24px;
+  color: var(--text-secondary);
+}
+
+.sidebar-group-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 4px 14px;
+  list-style: none;
+}
+
+.group-empty {
+  margin: 0 2px;
+  padding: 6px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 12px;
+  list-style: none;
+}
+
+.group-rename-input {
+  width: 100%;
+  margin: 0 2px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+
 .sidebar-foot {
   margin-top: auto;
   padding-top: 8px;

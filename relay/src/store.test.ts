@@ -1,4 +1,4 @@
-import { formatHlc, type TaskData } from '@tada/shared';
+import { formatHlc, type ListData, type TaskData } from '@tada/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DEVICE_TOUCH_INTERVAL_MS,
@@ -28,6 +28,17 @@ interface RawListRow {
   id: string;
   name: string;
   color: string | null;
+  order_key: string;
+  hlc: string;
+  seq: number;
+  deleted: number;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RawGroupRow {
+  id: string;
+  name: string;
   order_key: string;
   hlc: string;
   seq: number;
@@ -72,8 +83,22 @@ async function insertTask(db: D1Like, id: string, seq: number): Promise<void> {
     .run();
 }
 
+async function insertGroup(db: D1Like, id: string, seq: number): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO groups (id, name, order_key, hlc, seq, deleted, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7)`,
+    )
+    .bind(id, `G${seq}`, 'a0', h(seq), seq, TS, TS)
+    .run();
+}
+
 async function getList(db: D1Like, id: string): Promise<RawListRow | null> {
   return db.prepare(`SELECT * FROM lists WHERE id = ?1`).bind(id).first<RawListRow>();
+}
+
+async function getGroup(db: D1Like, id: string): Promise<RawGroupRow | null> {
+  return db.prepare(`SELECT * FROM groups WHERE id = ?1`).bind(id).first<RawGroupRow>();
 }
 
 async function getDevice(db: D1Like, id: string): Promise<RawDeviceRow | null> {
@@ -98,6 +123,16 @@ function listChange(id: string, hlc: string, name: string): IncomingChange {
     hlc,
     deleted: false,
     data: { name, color: null, orderKey: 'a0', createdAt: TS, updatedAt: TS },
+  };
+}
+
+function groupChange(id: string, hlc: string, name: string): IncomingChange {
+  return {
+    entity: 'groups',
+    id,
+    hlc,
+    deleted: false,
+    data: { name, orderKey: 'a0', createdAt: TS, updatedAt: TS },
   };
 }
 
@@ -153,6 +188,19 @@ describe('pullPage（真实 SQL）', () => {
       'tasks',
     ]);
     expect(page.nextSince).toBe(5);
+    expect(page.hasMore).toBe(false);
+  });
+
+  it('三张业务表按 seq 合并（groups 也有自己的增量流）', async () => {
+    const db = makeDb();
+    await insertList(db, 'list-1', 1);
+    await insertGroup(db, 'group-2', 2);
+    await insertTask(db, 'task-3', 3);
+
+    const page = await pullPage(db, 0, 10);
+
+    expect(page.changes.map((change) => change.entity)).toEqual(['lists', 'groups', 'tasks']);
+    expect(page.nextSince).toBe(3);
     expect(page.hasMore).toBe(false);
   });
 
@@ -301,6 +349,63 @@ describe('applyPush：LWW（真实 SQL）', () => {
     expect(pulledStarred(second, 'task-1')).toBe(false);
   });
 
+  it('groups 实体写进 groups 表，pull 原样往返（TC-G01）', async () => {
+    const db = makeDb();
+    await applyPush(db, [groupChange('group-1', h(1000), '项目')], TS);
+
+    const row = await getGroup(db, 'group-1');
+    expect(row?.name).toBe('项目');
+    expect(row?.order_key).toBe('a0');
+    expect(row?.deleted).toBe(0);
+
+    const page = await pullPage(db, 0, 10);
+    const change = page.changes.find((c) => c.entity === 'groups' && c.id === 'group-1');
+    expect(change?.data).toEqual({ name: '项目', orderKey: 'a0', createdAt: TS, updatedAt: TS });
+  });
+
+  it('lists.group_id 往返：带 groupId 原样读回，不带落为 null（TC-G02）', async () => {
+    const db = makeDb();
+    const GROUP_ID = '22222222-2222-4222-8222-222222222222';
+    const list = (id: string, hlc: string, groupId?: string): IncomingChange => ({
+      entity: 'lists',
+      id,
+      hlc,
+      deleted: false,
+      data: {
+        name: '列表',
+        color: null,
+        ...(groupId === undefined ? {} : { groupId }),
+        orderKey: 'a0',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    });
+    const dataOf = (page: { changes: { entity: string; id: string; data?: unknown }[] }, id: string) =>
+      page.changes.find((c) => c.entity === 'lists' && c.id === id)?.data as ListData | undefined;
+
+    // 带 groupId 的行原样往返；不带 groupId 的旧客户端数据落为 NULL
+    await applyPush(db, [list('list-1', h(1000), GROUP_ID), list('list-2', h(1001))], TS);
+    let page = await pullPage(db, 0, 10);
+    expect(dataOf(page, 'list-1')?.groupId).toBe(GROUP_ID);
+    expect(dataOf(page, 'list-2')?.groupId).toBeNull();
+
+    // ON CONFLICT DO UPDATE 分支同样写 group_id：新 hlc 把分组清掉
+    await applyPush(db, [list('list-1', h(2000))], TS);
+    page = await pullPage(db, 2, 10);
+    expect(dataOf(page, 'list-1')?.groupId).toBeNull();
+  });
+
+  it('groups 更新同样遵循 LWW：新覆盖、旧忽略', async () => {
+    const db = makeDb();
+
+    expect(await applyPush(db, [groupChange('group-1', h(2000), '第一版')], TS)).toBe(1);
+    expect(await applyPush(db, [groupChange('group-1', h(3000), '第二版')], TS)).toBe(2);
+    expect((await getGroup(db, 'group-1'))?.name).toBe('第二版');
+
+    expect(await applyPush(db, [groupChange('group-1', h(1000), '远古版')], TS)).toBe(3);
+    expect((await getGroup(db, 'group-1'))?.name).toBe('第二版');
+  });
+
   it('任务更新同样遵循 LWW：新覆盖、旧忽略、相等忽略', async () => {
     const db = makeDb();
     const task = (hlc: string, title: string): IncomingChange => ({
@@ -380,6 +485,22 @@ describe('applyPush：墓碑（真实 SQL）', () => {
 
     expect(await applyPush(db, [tombstone('ghost', h(1000))], TS)).toBe(1);
     expect(await count(db, 'lists')).toBe(0);
+  });
+
+  it('groups 墓碑走同一条 UPDATE：标删、更新 updated_at 并推进 seq', async () => {
+    const db = makeDb();
+    await applyPush(db, [groupChange('group-1', h(2000), '项目')], TS);
+
+    const tombstoneNow = '2026-07-01T00:00:00.000Z';
+    expect(
+      await applyPush(db, [{ entity: 'groups', id: 'group-1', hlc: h(3000), deleted: true }], tombstoneNow),
+    ).toBe(2);
+
+    const row = await getGroup(db, 'group-1');
+    expect(row?.deleted).toBe(1);
+    expect(row?.hlc).toBe(h(3000));
+    expect(row?.updated_at).toBe(tombstoneNow);
+    expect(row?.seq).toBe(2);
   });
 
   it('tasks 墓碑与 lists 走同一条 UPDATE，同样标删并更新 updated_at', async () => {
