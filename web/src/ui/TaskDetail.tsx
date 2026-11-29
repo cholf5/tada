@@ -6,7 +6,7 @@ import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
-import { formatCreatedAt } from '../lib/dates';
+import { formatCreatedAt, formatDue, isOverdue } from '../lib/dates';
 import { listDisplayName } from '../lib/listName';
 import { confirmDelete, getContextMenuEnabled } from '../lib/prefs';
 import { copyTaskMarkdown } from '../lib/taskMarkdown';
@@ -22,6 +22,10 @@ import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
  * 任务详情内容组件：只渲染 header / body / footer，不自带容器。
  * 容器（桌面右栏面板 / 移动端全屏）由 TaskDetailHost 按视口形态决定，
  * role 与 aria-label 挂在容器上，这里不再重复。
+ *
+ * 布局对齐 MS TO DO：头部一行（完成圆圈 + 标题 + 星标 + 关闭），
+ * 下面依次是步骤清单（子任务）、选项行（我的一天 / 截止日期 / 所属列表 /
+ * 复制 Markdown）、备注块，底部是创建时间 + 删除。
  */
 export function TaskDetail({
   db,
@@ -50,6 +54,7 @@ export function TaskDetail({
   const [menuSubtask, setMenuSubtask] = useState<TaskRow | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
   const subtaskInputRef = useRef<HTMLInputElement | null>(null);
+  const dueDateInputRef = useRef<HTMLInputElement | null>(null);
   // 用户真正改过内容才标记 dirty；只聚焦不算，远端同步仍然可以刷新
   const titleDirty = useRef(false);
 
@@ -70,8 +75,6 @@ export function TaskDetail({
       async () => (task.parentId ? ((await db.tasks.get(task.parentId)) ?? null) : null),
       [db, task.parentId],
     ) ?? null;
-
-  const doneCount = subtasks.filter((row) => row.done === 1).length;
 
   // 创建时间只做展示；格式化失败（异常数据）时为空串，footer 里整行隐藏
   const createdAtText = formatCreatedAt(task.createdAt, lang);
@@ -146,53 +149,72 @@ export function TaskDetail({
 
   const inMyDay = task.myDayAt === today;
 
+  // 截止日期行：原生 date input 透明覆盖整行，点击行任意位置尝试直接弹系统选择器；
+  // 不支持 showPicker 的浏览器退化为聚焦该输入框（键盘仍可改值）
+  const openDuePicker = () => {
+    const input = dueDateInputRef.current;
+    if (!input) return;
+    const withPicker = input as HTMLInputElement & { showPicker?: () => void };
+    try {
+      if (withPicker.showPicker) withPicker.showPicker();
+    } catch {
+      input.focus();
+    }
+  };
+
+  // 星标 / 我的一天只给未完成的顶层任务：子任务跟随父任务，详情里不放切换入口
+  const showTaskExtras = !isSubtask && task.done === 0;
+
   return (
     <div className="detail-body">
-      <header className="detail-header">
-        <span className="detail-heading">
-          {isSubtask ? t('detail.subtaskTitle') : t('detail.title')}
-        </span>
-        {/* 星标 / 我的一天只给未完成的顶层任务：子任务跟随父任务，详情里不放切换入口 */}
-        <div className="detail-header-actions">
-          {!isSubtask && task.done === 0 ? (
-            <>
-              <button
-                type="button"
-                className={`icon-btn myday-btn${inMyDay ? ' is-active' : ''}`}
-                aria-label={inMyDay ? t('task.removeFromMyDay') : t('task.addToMyDay')}
-                aria-pressed={inMyDay}
-                onClick={() => void actions.setTaskMyDay(task.id, !inMyDay)}
-              >
-                <Icon name="sunrise" size={18} />
-              </button>
-              <button
-                type="button"
-                className={`icon-btn star-btn${task.starred === 1 ? ' is-starred' : ''}`}
-                aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
-                aria-pressed={task.starred === 1}
-                onClick={() => void actions.setTaskStarred(task.id, task.starred !== 1)}
-              >
-                <Icon name="star" size={18} />
-              </button>
-            </>
-          ) : null}
+      <header className="detail-head">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={task.done === 1}
+            onChange={handleToggleDone}
+            aria-label={task.done === 1 ? t('task.markUndone') : t('task.markDone')}
+          />
+          <span className="checkmark" aria-hidden="true">
+            <Icon name="check" size={12} />
+          </span>
+        </label>
+        <input
+          ref={titleRef}
+          className="detail-title"
+          defaultValue={task.title}
+          maxLength={LIMITS.taskTitle}
+          aria-label={t('task.titleLabel')}
+          onChange={() => {
+            titleDirty.current = true;
+          }}
+          onBlur={(event) => saveTitle(event.currentTarget)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+        />
+        {showTaskExtras ? (
           <button
             type="button"
-            className="icon-btn"
-            aria-label={t('task.copyMarkdown')}
-            onClick={() => void handleCopyMarkdown()}
+            className={`icon-btn star-btn${task.starred === 1 ? ' is-starred' : ''}`}
+            aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
+            aria-pressed={task.starred === 1}
+            onClick={() => void actions.setTaskStarred(task.id, task.starred !== 1)}
           >
-            <Icon name={copied ? 'check' : 'clipboardCopy'} size={18} />
+            <Icon name="star" size={18} />
           </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('common.close')}
-            onClick={onClose}
-          >
-            <Icon name="close" size={18} />
-          </button>
-        </div>
+        ) : null}
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t('common.close')}
+          onClick={onClose}
+        >
+          <Icon name="close" size={18} />
+        </button>
       </header>
 
       {isSubtask ? (
@@ -217,47 +239,14 @@ export function TaskDetail({
         </div>
       ) : null}
 
-      <input
-        ref={titleRef}
-        className="detail-title"
-        defaultValue={task.title}
-        maxLength={LIMITS.taskTitle}
-        aria-label={t('task.titleLabel')}
-        onChange={() => {
-          titleDirty.current = true;
-        }}
-        onBlur={(event) => saveTitle(event.currentTarget)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-        }}
-      />
-
-      {/* 备注是 Markdown 源文本：编辑走「写入 / 预览」两态，保存链路在 NotesEditor 内 */}
-      <NotesEditor
-        notes={task.notes}
-        onSave={(next) => void actions.updateTask(task.id, { notes: next })}
-      />
-
       {isSubtask ? null : (
-        <section className="detail-subtasks">
-          <div className="subtasks-header">
-            <span>{t('detail.subtasks')}</span>
-            {subtasks.length > 0 ? (
-              <span className="badge-count">
-                {doneCount}/{subtasks.length}
-              </span>
-            ) : null}
-          </div>
-
+        <div className="detail-steps">
           {subtasks.length > 0 ? (
-            <ul className="subtask-list">
+            <ul className="step-list">
               {subtasks.map((subtask) => (
                 <li
                   key={subtask.id}
-                  className={`subtask-row${subtask.done === 1 ? ' is-done' : ''}`}
+                  className={`step-row${subtask.done === 1 ? ' is-done' : ''}`}
                   onContextMenu={(event) => {
                     if (!getContextMenuEnabled()) return;
                     event.preventDefault();
@@ -287,7 +276,7 @@ export function TaskDetail({
                   <span
                     role="button"
                     tabIndex={0}
-                    className="subtask-title"
+                    className="step-text"
                     onClick={() => onOpenTask(subtask.id)}
                     onKeyDown={(event) =>
                       handleTitleButtonKeyDown(event, () => onOpenTask(subtask.id))
@@ -298,7 +287,7 @@ export function TaskDetail({
 
                   <button
                     type="button"
-                    className="icon-btn tiny subtask-remove"
+                    className="icon-btn tiny step-remove"
                     aria-label={t('detail.deleteSubtask')}
                     onClick={() => {
                       if (
@@ -317,7 +306,9 @@ export function TaskDetail({
             </ul>
           ) : null}
 
-          <form className="subtask-add" onSubmit={addSubtask}>
+          {/* 添加步骤：accent 色的「＋ + 输入」，回车即提交（单输入框表单隐式提交） */}
+          <form className="step-add" onSubmit={addSubtask}>
+            <Icon name="plus" size={18} />
             <input
               ref={subtaskInputRef}
               value={subtaskTitle}
@@ -327,57 +318,107 @@ export function TaskDetail({
               aria-label={t('detail.addSubtask')}
               autoComplete="off"
             />
-            <button type="submit" className="btn">
-              {t('common.add')}
-            </button>
           </form>
-        </section>
+        </div>
       )}
 
       {isSubtask ? null : (
-        <div className="detail-grid">
-          <label className="detail-field">
-            <span>{t('detail.dueDate')}</span>
+        <div className="detail-options">
+          {showTaskExtras ? (
+            <button
+              type="button"
+              className={`detail-option is-primary${inMyDay ? ' is-active' : ''}`}
+              aria-pressed={inMyDay}
+              onClick={() => void actions.setTaskMyDay(task.id, !inMyDay)}
+            >
+              <Icon name="sunrise" size={17} />
+              <span>{inMyDay ? t('task.removeFromMyDay') : t('task.addToMyDay')}</span>
+            </button>
+          ) : null}
+
+          {/* 截止日期：原生 date input 透明覆盖整行，清除按钮要盖在 input 之上 */}
+          <div className="detail-option detail-option-date" onClick={openDuePicker}>
+            <Icon name="calendar" size={17} />
+            <span
+              className={
+                task.dueAt && isOverdue(task.dueAt, today) ? 'is-overdue' : undefined
+              }
+            >
+              {task.dueAt ? formatDue(task.dueAt, today, lang) : t('detail.dueDate')}
+            </span>
+            {task.dueAt ? (
+              <button
+                type="button"
+                className="icon-btn tiny detail-option-clear"
+                aria-label={t('detail.clearDueDate')}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void actions.updateTask(task.id, { dueAt: null });
+                }}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            ) : null}
             <input
+              ref={dueDateInputRef}
+              className="detail-option-date-input"
               type="date"
               value={task.dueAt ?? ''}
+              aria-label={t('detail.dueDate')}
               onChange={(event) => {
                 void actions.updateTask(task.id, { dueAt: event.target.value || null });
               }}
             />
+          </div>
+
+          <label className="detail-option">
+            <Icon name="list" size={17} />
+            <span>{t('detail.list')}</span>
+            <span className="detail-option-select">
+              <select
+                value={task.listId}
+                onChange={(event) => {
+                  void actions.moveTask(task.id, event.target.value);
+                }}
+              >
+                {lists.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {listDisplayName(list, t)}
+                  </option>
+                ))}
+              </select>
+              <Icon name="chevron" size={14} />
+            </span>
           </label>
 
-          <label className="detail-field">
-            <span>{t('detail.list')}</span>
-            <select
-              value={task.listId}
-              onChange={(event) => {
-                void actions.moveTask(task.id, event.target.value);
-              }}
-            >
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {listDisplayName(list, t)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <button
+            type="button"
+            className="detail-option"
+            onClick={() => void handleCopyMarkdown()}
+          >
+            <Icon name={copied ? 'check' : 'clipboardCopy'} size={17} />
+            <span>{t('task.copyMarkdown')}</span>
+          </button>
         </div>
       )}
+
+      {/* 备注是 Markdown 源文本：编辑走「写入 / 预览」两态，保存链路在 NotesEditor 内 */}
+      <NotesEditor
+        notes={task.notes}
+        onSave={(next) => void actions.updateTask(task.id, { notes: next })}
+      />
 
       <footer className="detail-footer">
         {createdAtText ? (
           <span className="footer-created">{t('detail.createdAt', { date: createdAtText })}</span>
         ) : null}
-        <button type="button" className="btn danger" onClick={handleDelete}>
-          {t('common.delete')}
-        </button>
         <button
           type="button"
-          className="btn"
-          onClick={handleToggleDone}
+          className="icon-btn detail-delete"
+          aria-label={t('common.delete')}
+          onClick={handleDelete}
         >
-          {task.done === 1 ? t('task.markUndone') : t('task.markDone')}
+          <Icon name="trash" size={18} />
         </button>
       </footer>
 

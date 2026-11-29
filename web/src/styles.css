@@ -965,7 +965,7 @@ button.sync-badge:hover {
 
 /* 已完成的任务里链接跟着标题一起淡出 */
 .task-row.is-done .task-link,
-.subtask-row.is-done .task-link {
+.step-row.is-done .task-link {
   color: inherit;
 }
 
@@ -1360,46 +1360,44 @@ button.sync-badge:hover {
   padding: 4px 16px calc(18px + env(safe-area-inset-bottom));
 }
 
-.detail-header {
+/* 详情头部一行（对齐 MS TO DO）：完成圆圈 + 标题 + 星标 + 关闭 */
+.detail-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
 }
 
-.detail-heading {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-/* 详情头部：标题靠左，星标与关闭按钮成组靠右 */
-.detail-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.detail-head .checkbox,
+.detail-head .checkmark {
+  width: 18px;
+  height: 18px;
+  margin-top: 0;
 }
 
 .detail-title {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
   background: transparent;
   color: var(--text);
-  font-size: 20px;
-  font-weight: 650;
+  font-size: 17px;
+  font-weight: 600;
   outline: none;
 }
 
 .detail-title:focus {
-  border-color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .detail-notes {
   width: 100%;
   min-height: 96px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  padding: 2px 4px;
+  border: 0;
   background: transparent;
   color: var(--text);
   font-size: 14px;
@@ -1408,15 +1406,15 @@ button.sync-badge:hover {
   outline: none;
 }
 
-.detail-notes:focus {
-  border-color: var(--accent);
-}
-
-/* 备注编辑器：写入 / 预览两态共用一个框架，切换用 hidden（分支都保持挂载） */
+/* 备注编辑器：写入 / 预览两态共用一个框架，切换用 hidden（分支都保持挂载）。
+   对齐 MS TO DO 的备注块：外层一块 surface-muted 圆角底，编辑器无边框融入 */
 .detail-notes-wrap {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
 }
 
 .detail-notes-bar {
@@ -1446,9 +1444,7 @@ button.sync-badge:hover {
    注意不能给 .md-preview 设 display，否则会盖过 hidden 的浏览器默认样式 */
 .md-preview {
   min-height: 96px;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  padding: 2px 4px;
   background: transparent;
   color: var(--text);
   font-size: 14px;
@@ -1618,62 +1614,39 @@ button.sync-badge:hover {
   text-decoration: line-through;
 }
 
-/* 详情内的子任务清单 */
-.detail-subtasks {
+/* 详情内的步骤清单（MS TO DO 的 steps）：分隔线行，行高对齐原型的留白感。
+   外层容器自己收拢，避免 body 的 section 间隙把「添加步骤」行与列表隔开 */
+.detail-steps {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
 }
 
-.subtasks-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.subtask-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.step-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.subtask-row {
+.step-row {
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 4px;
-  border-radius: 8px;
-  transition: background-color var(--transition);
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 4px 10px 0;
+  border-bottom: 1px solid var(--border);
 }
 
-.subtask-row:hover {
-  background: var(--surface-muted);
-}
-
-.subtask-row .checkbox {
+.step-row .checkbox,
+.step-row .checkmark {
   width: 18px;
   height: 18px;
-  margin-top: 2px;
+  margin-top: 0;
 }
 
-.subtask-row .checkmark {
-  width: 18px;
-  height: 18px;
-}
-
-.subtask-title {
+.step-text {
   flex: 1;
   min-width: 0;
   padding: 0;
-  border: 0;
-  background: transparent;
   color: var(--text);
   font-size: 14px;
   line-height: 1.45;
@@ -1682,91 +1655,174 @@ button.sync-badge:hover {
   cursor: pointer;
 }
 
-.subtask-row.is-done .subtask-title {
+.step-row.is-done .step-text {
   color: var(--text-secondary);
   text-decoration: line-through;
 }
 
-.subtask-remove {
-  margin-left: auto;
+.step-remove {
+  flex: 0 0 auto;
   opacity: 0;
 }
 
-.subtask-row:hover .subtask-remove,
-.subtask-remove:focus-visible {
+.step-row:hover .step-remove,
+.step-remove:focus-visible {
   opacity: 0.8;
 }
 
-.subtask-add {
+/* 添加步骤：accent 蓝的「＋ + 无边框输入」（对齐 next-step 行） */
+.step-add {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
+  min-height: 44px;
+  padding: 6px 4px 6px 0;
+  color: var(--accent);
 }
 
-.subtask-add input {
+.step-add input {
   flex: 1;
   min-width: 0;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface);
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
   color: var(--text);
   font-size: 14px;
   outline: none;
 }
 
-.subtask-add input:focus {
-  border-color: var(--accent);
+.step-add input::placeholder {
+  color: var(--accent);
 }
 
-.subtask-add .btn {
-  padding: 7px 12px;
-  font-size: 13px;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.detail-field {
+/* 选项行列表（MS TO DO 的 detail-options）：图标 + 文字，分隔线行 */
+.detail-options {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+}
+
+.detail-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 8px 8px 8px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
   color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.detail-field input,
-.detail-field select {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--surface);
-  color: var(--text);
   font-size: 14px;
+  text-align: left;
+}
+
+button.detail-option {
+  width: 100%;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.detail-option:hover,
+.detail-option:focus-within {
+  color: var(--text);
+}
+
+/* 首行「我的一天」：卡片式高亮，激活时整体转 accent（对齐原型的 option:first-child） */
+.detail-option.is-primary {
+  margin-bottom: 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+}
+
+.detail-option.is-primary.is-active {
+  color: var(--accent);
+}
+
+/* 截止日期行：原生 date input 透明覆盖整行，点击任意位置弹系统选择器；
+   键盘焦点落在 input 上时整行给一圈 accent 轮廓 */
+.detail-option-date {
+  position: relative;
+  cursor: pointer;
+}
+
+.detail-option-date .is-overdue {
+  color: var(--danger);
+}
+
+.detail-option-date:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.detail-option-date input[type='date'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* 清除按钮要浮在覆盖整行的透明 input 之上 */
+.detail-option-clear {
+  position: relative;
+  z-index: 1;
+}
+
+/* 所属列表行：右侧内联 select，无边框融入行 */
+.detail-option-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.detail-option-select select {
+  max-width: 150px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  appearance: none;
   outline: none;
+  cursor: pointer;
 }
 
-.detail-field input:focus,
-.detail-field select:focus {
-  border-color: var(--accent);
+.detail-option-select select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
+/* 详情底栏（MS TO DO 式）：创建时间靠左，删除垃圾桶靠右；
+   内容不足一屏时 margin-top:auto 把底栏钉到面板底部 */
 .detail-footer {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 6px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
 }
 
-/* footer 左侧的创建时间：小字号次级文本，把按钮推到右边 */
 .footer-created {
-  margin-right: auto;
-  align-self: center;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.detail-delete {
+  color: var(--text-secondary);
+}
+
+.detail-delete:hover {
+  color: var(--danger);
 }
 
 /* ------------------------------------------------------------------ *
@@ -2306,10 +2362,6 @@ button.sync-badge:hover {
     font-size: 21px;
   }
 
-  .detail-grid {
-    grid-template-columns: 1fr;
-  }
-
   .setting-row {
     align-items: flex-start;
     flex-direction: column;
@@ -2346,7 +2398,7 @@ button.sync-badge:hover {
     opacity: 0.8;
   }
 
-  .subtask-remove {
+  .step-remove {
     opacity: 0.8;
   }
 }
