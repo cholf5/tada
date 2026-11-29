@@ -16,7 +16,8 @@ export type IconName =
   | 'trash'
   | 'close'
   | 'chevron'
-  | 'flag';
+  | 'flag'
+  | 'star';
 
 const ICONS: Record<IconName, ReactNode> = {
   menu: (
@@ -127,6 +128,11 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M6 21V4" />
       <path d="M6 4h11l-2 4 2 4H6" />
     </>
+  ),
+  // 五角星轮廓：描边风格与现有图标一致；星标态的填充由 .is-starred 用 CSS 控制，
+  // 不做两套 SVG
+  star: (
+    <path d="m12 2.6 2.9 5.9 6.5.95-4.7 4.58 1.11 6.47L12 17.44l-5.81 3.06 1.11-6.47-4.7-4.58 6.5-.95L12 2.6z" />
   ),
 };
 

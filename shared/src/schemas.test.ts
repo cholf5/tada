@@ -108,6 +108,18 @@ describe('taskDataSchema', () => {
     expect(parsed).not.toHaveProperty('futureField');
     expect(parsed).not.toHaveProperty('another');
   });
+
+  it('starred 接受 boolean / null / 省略（TC-001：旧数据校验通过）', () => {
+    // 带 starred 的新数据：原样保留
+    const starred = taskDataSchema.parse({ ...TASK, starred: true });
+    expect(starred.starred).toBe(true);
+    expect(taskDataSchema.safeParse({ ...TASK, starred: false }).success).toBe(true);
+    // 显式 null 与省略都合法：不带 starred 的旧客户端数据照常通过
+    expect(taskDataSchema.safeParse({ ...TASK, starred: null }).success).toBe(true);
+    const legacy = taskDataSchema.parse({ ...TASK });
+    expect(legacy).toEqual(TASK);
+    expect('starred' in legacy).toBe(false);
+  });
 });
 
 describe('实体映射与同步负载', () => {

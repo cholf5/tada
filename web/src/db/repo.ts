@@ -204,6 +204,8 @@ export async function createTask(
       done: 0,
       doneAt: null,
       dueAt: options.dueAt ?? null,
+      // 新行统一显式带上星标，避免「半新半旧」的行有的有字段有的没有
+      starred: 0,
       orderKey,
       hlc,
       createdAt: ts,
@@ -264,6 +266,8 @@ export async function createSubtask(
       done: 0,
       doneAt: null,
       dueAt: null,
+      // 子任务不出星标（跟随父任务），新行统一显式置 0
+      starred: 0,
       orderKey,
       hlc,
       createdAt: ts,
@@ -366,6 +370,30 @@ export async function setTaskDone(deps: RepoDeps, id: string, done: boolean): Pr
       await db.tasks.put({ ...child, done: 1, doneAt: ts, hlc: childHlc, updatedAt: ts });
       await enqueueOutbox(db, 'tasks', child.id, childHlc);
     }
+  });
+}
+
+/**
+ * 切换星标（「重要」视图）。写法镜像 setTaskDone：同事务、clock.next、enqueueOutbox，
+ * 但无子任务级联——子任务不出星标，重要视图只看顶层任务。
+ */
+export async function setTaskStarred(
+  deps: RepoDeps,
+  id: string,
+  starred: boolean,
+): Promise<void> {
+  const { db, clock } = deps;
+  await db.transaction('rw', ALL_TABLES(db), async () => {
+    const row = await db.tasks.get(id);
+    if (!row || row.deleted === 1) return;
+
+    const target: Flag = starred ? 1 : 0;
+    // 旧版本写入的行可能没有 starred 字段（undefined）：先归一再比较，避免 undefined 陷阱
+    if ((row.starred ?? 0) === target) return;
+
+    const hlc = clock.next();
+    await db.tasks.put({ ...row, starred: target, hlc, updatedAt: timestamp(deps) });
+    await enqueueOutbox(db, 'tasks', id, hlc);
   });
 }
 

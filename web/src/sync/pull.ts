@@ -144,6 +144,8 @@ async function applyTaskChange(
       done: parsed.data.done ? 1 : 0,
       doneAt: parsed.data.doneAt ?? null,
       dueAt: parsed.data.dueAt ?? null,
+      // 旧服务端 / 旧客户端的数据可能不带 starred：nullish 校验后归一为 0/1
+      starred: parsed.data.starred ? 1 : 0,
       orderKey: parsed.data.orderKey,
       createdAt: parsed.data.createdAt,
       updatedAt: parsed.data.updatedAt,
@@ -172,6 +174,8 @@ async function applyTaskChange(
       done: parsed.data.done ? 1 : 0,
       doneAt: parsed.data.doneAt ?? null,
       dueAt: parsed.data.dueAt ?? null,
+      // 旧服务端 / 旧客户端的数据可能不带 starred：nullish 校验后归一为 0/1
+      starred: parsed.data.starred ? 1 : 0,
       orderKey: parsed.data.orderKey,
       createdAt: parsed.data.createdAt,
       updatedAt: parsed.data.updatedAt,

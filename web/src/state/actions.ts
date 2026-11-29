@@ -15,6 +15,7 @@ export interface AppActions {
   createSubtask(parentId: string, title: string): Promise<string | null>;
   updateTask(id: string, patch: TaskPatch): Promise<void>;
   setTaskDone(id: string, done: boolean): Promise<void>;
+  setTaskStarred(id: string, starred: boolean): Promise<void>;
   deleteTask(id: string): Promise<void>;
   moveTask(id: string, listId: string): Promise<void>;
   reorderTask(id: string, previousKey: string | null, nextKey: string | null): Promise<void>;
@@ -41,6 +42,7 @@ export function useActions(deps: RepoDeps, engine: SyncEngine): AppActions {
       createSubtask: (parentId, title) => notify(repo.createSubtask(deps, parentId, title)),
       updateTask: (id, patch) => notify(repo.updateTask(deps, id, patch)),
       setTaskDone: (id, done) => notify(repo.setTaskDone(deps, id, done)),
+      setTaskStarred: (id, starred) => notify(repo.setTaskStarred(deps, id, starred)),
       deleteTask: (id) => notify(repo.deleteTask(deps, id)),
       moveTask: (id, listId) => notify(repo.moveTaskToList(deps, id, listId)),
       reorderTask: (id, previousKey, nextKey) =>

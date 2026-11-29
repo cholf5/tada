@@ -53,6 +53,8 @@ export function taskData(row: TaskRow): TaskData {
     done: row.done === 1,
     doneAt: row.doneAt,
     dueAt: row.dueAt,
+    // 旧行可能没有这个字段（undefined）：统一归一为 boolean，缺省即 false
+    starred: row.starred === 1,
     orderKey: row.orderKey,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

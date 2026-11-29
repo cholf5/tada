@@ -306,6 +306,50 @@ describe('HTTP + 真实 SQLite 的同步闭环', () => {
     expect(second.hasMore).toBe(false);
   });
 
+  it('starred 字段通过 HTTP 往返：true 原样、缺省为 false（TC-002）', async () => {
+    await insertCode(CODE_A);
+    const token = await pair(CODE_A, '星标设备');
+
+    const starredTask = (id: string, hlc: string, starred?: boolean): WireChange => ({
+      entity: 'tasks',
+      id,
+      hlc,
+      deleted: false,
+      data: {
+        listId: LIST_ID,
+        parentId: null,
+        title: '星标往返',
+        notes: null,
+        done: false,
+        doneAt: null,
+        dueAt: null,
+        ...(starred === undefined ? {} : { starred }),
+        orderKey: 'a0',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    });
+
+    expect(
+      (
+        await push(token, [
+          starredTask(TASK_ID, h(1000), true),
+          starredTask(TASK2_ID, h(1001)),
+        ])
+      ).status,
+    ).toBe(200);
+
+    const page = await pull(token, 0);
+    const starred = page.changes.find(
+      (change) => change.entity === 'tasks' && change.id === TASK_ID,
+    );
+    const plain = page.changes.find(
+      (change) => change.entity === 'tasks' && change.id === TASK2_ID,
+    );
+    expect((starred?.data as { starred?: boolean } | undefined)?.starred).toBe(true);
+    expect((plain?.data as { starred?: boolean } | undefined)?.starred).toBe(false);
+  });
+
   it('实例品牌：写接口要 token，读接口与 manifest 跟随变化', async () => {
     // 无 token 不能改品牌
     const denied = await http('/api/branding', {

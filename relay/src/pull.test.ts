@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   mergePullPage,
   type ListDbRow,
+  type SeqTaskChange,
   type SeqWireChange,
   type TaskDbRow,
 } from './pull';
@@ -32,6 +33,7 @@ function taskRow(seq: number, deleted = 0): TaskDbRow {
     done: 0,
     done_at: null,
     due_at: null,
+    starred: 0,
     order_key: 'a0',
     hlc: '1760000000000-00000-dev1',
     seq,
@@ -98,6 +100,22 @@ describe('mergePullPage 分页', () => {
   it('墓碑行也带着 deleted 标记返回', () => {
     const page = mergePullPage([listRow(1, 1)], [], 0, 10);
     expect(page.changes[0]?.deleted).toBe(true);
+  });
+
+  it('任务行缺 starred 列（D1 未迁移）时按 false 处理，不得误标全库星标', () => {
+    // Worker 已更新但还没跑 ALTER TABLE 时，SELECT * 里没有 starred 列
+    const { starred: _omitted, ...unmigrated } = taskRow(1);
+    const change = mergePullPage([], [unmigrated as TaskDbRow], 0, 10).changes[0];
+    expect(change?.entity).toBe('tasks');
+    expect(change?.deleted).toBe(false);
+    expect((change as SeqTaskChange | undefined)?.data?.starred).toBe(false);
+
+    const starred = taskRow(2);
+    starred.starred = 1;
+    const change2 = mergePullPage([], [starred], 0, 10).changes[0];
+    expect(change2?.entity).toBe('tasks');
+    expect(change2?.deleted).toBe(false);
+    expect((change2 as SeqTaskChange | undefined)?.data?.starred).toBe(true);
   });
 });
 

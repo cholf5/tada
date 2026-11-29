@@ -198,6 +198,7 @@ export function ListView({
                 onRename={handlers.onRename}
                 onMove={handlers.onMove}
                 onDelete={handlers.onDelete}
+                onToggleStar={handlers.onToggleStar}
               />
             ))}
           </ul>

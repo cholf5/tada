@@ -33,6 +33,12 @@ export interface TaskRow {
   done: Flag;
   doneAt: string | null;
   dueAt: string | null;
+  /**
+   * 星标（「重要」视图）。可选是有意的：
+   * - 旧版本写入的 IndexedDB 行没有这个字段，读出来是 undefined，所有读取处用 `=== 1` 判断；
+   * - 不新增 Dexie 索引、不 bump version——查询沿用 `.filter` 模式，新旧行混存无害。
+   */
+  starred?: Flag;
   orderKey: string;
   hlc: string;
   createdAt: string;

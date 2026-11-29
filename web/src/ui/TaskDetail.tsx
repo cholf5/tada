@@ -140,14 +140,28 @@ export function TaskDetail({
           <span className="modal-title">
             {isSubtask ? t('detail.subtaskTitle') : t('detail.title')}
           </span>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t('common.close')}
-            onClick={onClose}
-          >
-            <Icon name="close" size={18} />
-          </button>
+          {/* 星标只给顶层任务：子任务跟随父任务，详情里不放切换入口 */}
+          <div className="modal-header-actions">
+            {!isSubtask ? (
+              <button
+                type="button"
+                className={`icon-btn star-btn${task.starred === 1 ? ' is-starred' : ''}`}
+                aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
+                aria-pressed={task.starred === 1}
+                onClick={() => void actions.setTaskStarred(task.id, task.starred !== 1)}
+              >
+                <Icon name="star" size={18} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t('common.close')}
+              onClick={onClose}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          </div>
         </header>
 
         {isSubtask ? (

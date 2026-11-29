@@ -23,6 +23,8 @@ export interface Task {
   done: boolean;
   doneAt: string | null;
   dueAt: string | null;
+  /** 星标（「重要」视图）。可选：旧数据没有这个字段，缺省视为 false */
+  starred?: boolean;
   orderKey: string;
   createdAt: string;
   updatedAt: string;

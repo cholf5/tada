@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   done       INTEGER NOT NULL DEFAULT 0,
   done_at    TEXT,
   due_at     TEXT,
+  starred    INTEGER NOT NULL DEFAULT 0,
   order_key  TEXT NOT NULL,
   hlc        TEXT NOT NULL,
   seq        INTEGER NOT NULL,

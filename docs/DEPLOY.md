@@ -260,6 +260,22 @@ npm run deploy
 - 已安装的 PWA 通过 Service Worker 自动更新；没看到新版就完全关闭再打开
 - 升级前建议在「设置 → 本地数据」导出一次 JSON 备份
 
+### 已有部署的 relay 迁移（v1.1 起）
+
+relay 没有自动迁移机制：`npm run db:init` 只是幂等地执行 `schema.sql`，里面的
+`CREATE TABLE IF NOT EXISTS` 不会给已有的表加列。**有数据的旧实例**在部署 v1.1
+之前需要手动执行一次（先迁移中继、再更新客户端，顺序反了同步会报错）：
+
+```bash
+cd relay
+npx wrangler d1 execute tada --remote --command \
+  "ALTER TABLE tasks ADD COLUMN starred INTEGER NOT NULL DEFAULT 0"
+```
+
+- 全新部署不需要这一步：`schema.sql` 里已包含该列，`npm run db:init` 直接建对
+- 本地联调库同理，把 `--remote` 换成 `--local`，并按第 14 节加上 `--config relay/wrangler.toml`
+- 已有数据不受影响：新列默认 0，等价于「未标星」，不需要回填任何数据
+
 ---
 
 ## 10. 可选：自定义域名

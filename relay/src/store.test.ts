@@ -1,4 +1,4 @@
-import { formatHlc } from '@tada/shared';
+import { formatHlc, type TaskData } from '@tada/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DEVICE_TOUCH_INTERVAL_MS,
@@ -259,6 +259,46 @@ describe('applyPush：LWW（真实 SQL）', () => {
     expect(row?.title).toBe('写代码');
     expect(row?.done).toBe(1);
     expect(row?.due_at).toBe('2026-12-01');
+  });
+
+  it('starred 列往返：true 原样读回，缺省落为默认 0（TC-002）', async () => {
+    const db = makeDb();
+    const task = (id: string, hlc: string, starred?: boolean): IncomingChange => ({
+      entity: 'tasks',
+      id,
+      hlc,
+      deleted: false,
+      data: {
+        listId: '11111111-1111-4111-8111-111111111111',
+        parentId: null,
+        title: '任务',
+        notes: null,
+        done: false,
+        doneAt: null,
+        dueAt: null,
+        ...(starred === undefined ? {} : { starred }),
+        orderKey: 'a0',
+        createdAt: TS,
+        updatedAt: TS,
+      },
+    });
+    const pulledStarred = (
+      page: { changes: { entity: string; id: string; data?: unknown }[] },
+      id: string,
+    ) =>
+      (page.changes.find((change) => change.entity === 'tasks' && change.id === id)
+        ?.data as TaskData | undefined)?.starred;
+
+    // 带 starred: true 的行原样往返；不带 starred 的旧客户端数据落为默认列 0
+    await applyPush(db, [task('task-1', h(1000), true), task('task-2', h(1001))], TS);
+    const page = await pullPage(db, 0, 10);
+    expect(pulledStarred(page, 'task-1')).toBe(true);
+    expect(pulledStarred(page, 'task-2')).toBe(false);
+
+    // ON CONFLICT DO UPDATE 分支同样写 starred：新 hlc 把星标清掉
+    await applyPush(db, [task('task-1', h(2000), false)], TS);
+    const second = await pullPage(db, 2, 10);
+    expect(pulledStarred(second, 'task-1')).toBe(false);
   });
 
   it('任务更新同样遵循 LWW：新覆盖、旧忽略、相等忽略', async () => {

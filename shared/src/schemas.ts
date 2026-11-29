@@ -39,6 +39,8 @@ export const taskDataSchema = z.object({
   done: z.boolean(),
   doneAt: isoDateTime.nullish(),
   dueAt: isoDay.nullish(),
+  /** 星标；可选字段，旧客户端不带时 strip 通过（校验原则：只增不减） */
+  starred: z.boolean().nullish(),
   orderKey: z.string().min(1).max(500),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,

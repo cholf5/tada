@@ -39,6 +39,8 @@ export interface TaskRowProps {
   /** 排序容器需要拿到根节点 */
   rowRef?: (node: HTMLLIElement | null) => void;
   style?: CSSProperties;
+  /** 星标切换（仅顶层任务显示按钮；不传就不渲染，子任务不出星标） */
+  onToggleStar?: (task: Row) => void;
   onToggle: (task: Row) => void;
   onOpen: (task: Row) => void;
   onRename: (task: Row, title: string) => void;
@@ -59,6 +61,7 @@ export function TaskRow({
   onRowPointerDown,
   rowRef,
   style,
+  onToggleStar,
   onToggle,
   onOpen,
   onRename,
@@ -220,6 +223,18 @@ export function TaskRow({
       </div>
 
       <div className="task-actions">
+        {/* 星标只给顶层任务：搜索结果会用 TaskRow 渲染子任务，那里必须隐藏 */}
+        {onToggleStar && task.parentId === null ? (
+          <button
+            type="button"
+            className={`icon-btn small star-btn${task.starred === 1 ? ' is-starred' : ''}`}
+            aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
+            aria-pressed={task.starred === 1}
+            onClick={() => onToggleStar(task)}
+          >
+            <Icon name="star" size={16} />
+          </button>
+        ) : null}
         <button
           type="button"
           className="icon-btn small"

@@ -30,6 +30,7 @@ const zh = {
   /* 侧栏 / 导航 */
   'nav.today': '今天',
   'nav.planned': '计划内',
+  'nav.important': '重要',
   'nav.all': '全部',
   'nav.completed': '已完成',
   'nav.settings': '设置',
@@ -64,6 +65,10 @@ const zh = {
   'planned.emptyTitle': '没有计划中的任务',
   'planned.emptyHint': '给任务设置截止日期，它就会按日期出现在这里。',
 
+  'important.count': '{count} 个重要',
+  'important.emptyTitle': '没有重要的任务',
+  'important.emptyHint': '点击任务行或详情里的星标，重要的任务就会出现在这里。',
+
   'all.count': '{count} 个未完成',
   'all.emptyTitle': '没有未完成的任务',
   'all.emptyHint': '所有事情都处理完了，或者还没有开始。',
@@ -97,6 +102,8 @@ const zh = {
   'task.drag': '拖拽排序',
   'task.markDone': '标记为完成',
   'task.markUndone': '标记为未完成',
+  'task.star': '标为重要',
+  'task.unstar': '取消重要',
   'task.titleLabel': '任务标题',
   'task.parentTooltip': '所属父任务：{name}',
   'task.subtaskProgress': '子任务 {done}/{total} 已完成',
@@ -314,6 +321,7 @@ const en: Record<MessageKey, string> = {
   /* 侧栏 / 导航 */
   'nav.today': 'Today',
   'nav.planned': 'Planned',
+  'nav.important': 'Important',
   'nav.all': 'All',
   'nav.completed': 'Completed',
   'nav.settings': 'Settings',
@@ -348,6 +356,11 @@ const en: Record<MessageKey, string> = {
   'planned.emptyTitle': 'No planned tasks',
   'planned.emptyHint': 'Give a task a due date and it will show up here, grouped by date.',
 
+  'important.count': '{count} starred',
+  'important.emptyTitle': 'No important tasks',
+  'important.emptyHint':
+    'Tap the star on a task row or in its details and important tasks will show up here.',
+
   'all.count': '{count} open',
   'all.emptyTitle': 'Nothing left to do',
   'all.emptyHint': 'Everything is done, or nothing has been added yet.',
@@ -381,6 +394,8 @@ const en: Record<MessageKey, string> = {
   'task.drag': 'Drag to reorder',
   'task.markDone': 'Mark as done',
   'task.markUndone': 'Mark as not done',
+  'task.star': 'Mark as important',
+  'task.unstar': 'Mark as not important',
   'task.titleLabel': 'Task title',
   'task.parentTooltip': 'Parent task: {name}',
   'task.subtaskProgress': 'Subtasks {done}/{total} done',

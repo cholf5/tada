@@ -9,6 +9,7 @@ export interface TaskHandlers {
   onRename(task: TaskRow, title: string): void;
   onMove(task: TaskRow, listId: string): void;
   onDelete(task: TaskRow): void;
+  onToggleStar(task: TaskRow): void;
 }
 
 /**
@@ -59,6 +60,11 @@ export function makeTaskHandlers(
       if (window.confirm(t('task.deleteConfirm', { title: task.title }))) {
         void actions.deleteTask(task.id);
       }
+    },
+    onToggleStar: (task) => {
+      // 子任务不出星标（跟随父任务）；按钮层已隐藏，这里防御性再拦一道
+      if (task.parentId !== null) return;
+      void actions.setTaskStarred(task.id, task.starred !== 1);
     },
   };
 }

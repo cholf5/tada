@@ -821,6 +821,26 @@ button.sync-badge:hover {
   opacity: 1;
 }
 
+/* 星标按钮：行内默认随 task-actions 淡显；标星后保持高亮，轮廓星用 CSS 填充 */
+.task-actions > .icon-btn.is-starred {
+  opacity: 1;
+}
+
+.star-btn.is-starred {
+  color: var(--warning);
+}
+
+.star-btn.is-starred svg {
+  fill: currentColor;
+}
+
+/* 详情头部：标题靠左，星标与关闭按钮成组靠右 */
+.modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .task-menu {
   position: absolute;
   top: calc(100% + 6px);

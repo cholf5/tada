@@ -21,6 +21,7 @@ import { useSortableSensors } from './useSortableSensors';
 const NAV: { view: View; labelKey: MessageKey; icon: IconName }[] = [
   { view: { kind: 'today' }, labelKey: 'nav.today', icon: 'sun' },
   { view: { kind: 'planned' }, labelKey: 'nav.planned', icon: 'calendar' },
+  { view: { kind: 'important' }, labelKey: 'nav.important', icon: 'star' },
   { view: { kind: 'all' }, labelKey: 'nav.all', icon: 'inbox' },
   { view: { kind: 'completed' }, labelKey: 'nav.completed', icon: 'check' },
 ];
@@ -73,6 +74,7 @@ export function Sidebar({
   lists,
   counts,
   plannedCount,
+  importantCount,
   view,
   open,
   onNavigate,
@@ -83,6 +85,8 @@ export function Sidebar({
   counts: Record<string, number>;
   /** 「计划内」入口的未完成计数；与 PlannedView 的任务总数同口径 */
   plannedCount: number;
+  /** 「重要」入口的未完成星标计数；与 ImportantView 的任务总数同口径 */
+  importantCount: number;
   view: View;
   open: boolean;
   onNavigate: (view: View) => void;
@@ -138,8 +142,13 @@ export function Sidebar({
       <nav className="sidebar-nav">
         {NAV.map((item) => {
           const active = view.kind === item.view.kind;
-          // 导航项只有「计划内」带计数；为 0 时不显示，与列表项口径一致
-          const count = item.view.kind === 'planned' ? plannedCount : undefined;
+          // 导航项只有「计划内」「重要」带计数；为 0 时不显示，与列表项口径一致
+          const count =
+            item.view.kind === 'planned'
+              ? plannedCount
+              : item.view.kind === 'important'
+                ? importantCount
+                : undefined;
           return (
             <button
               key={item.labelKey}

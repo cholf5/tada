@@ -25,6 +25,8 @@ export interface TaskDbRow {
   done: number;
   done_at: string | null;
   due_at: string | null;
+  /** Worker 已更新但 D1 还没跑 ALTER TABLE 时，SELECT * 里没有这一列，读出来是 undefined */
+  starred?: number;
   order_key: string;
   hlc: string;
   seq: number;
@@ -75,6 +77,8 @@ export function toTaskChange(row: TaskDbRow): SeqTaskChange {
       done: row.done !== 0,
       doneAt: row.done_at,
       dueAt: row.due_at,
+      // 列不存在（未迁移）时视为 false：「还没人星标过」，而不是把全库误标成星标
+      starred: (row.starred ?? 0) !== 0,
       orderKey: row.order_key,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
