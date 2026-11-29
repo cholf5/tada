@@ -127,9 +127,13 @@ const zh = {
   'sync.tooltip': '{label}：{error}',
 
   /* 设置 */
-  'settings.appearance': '外观',
   'settings.appearanceHint': '「跟随系统」随设备自动切换；手动选择只影响这台设备。',
   'settings.themeGroup': '外观模式',
+  'settings.styleGroup': '外观风格',
+  'settings.styleHint':
+    '经典是默认外观；Fluent 参照 Microsoft To Do 的观感。选择只影响这台设备。',
+  'style.classic': '经典',
+  'style.fluent': 'Fluent',
   'theme.system': '跟随系统',
   'theme.light': '日间',
   'theme.dark': '夜间',
@@ -400,10 +404,14 @@ const en: Record<MessageKey, string> = {
   'sync.tooltip': '{label}: {error}',
 
   /* 设置 */
-  'settings.appearance': 'Appearance',
   'settings.appearanceHint':
     'System follows the device; a manual choice only affects this device.',
   'settings.themeGroup': 'Theme mode',
+  'settings.styleGroup': 'Visual style',
+  'settings.styleHint':
+    'Classic is the default look; Fluent follows the look of Microsoft To Do. The choice only affects this device.',
+  'style.classic': 'Classic',
+  'style.fluent': 'Fluent',
   'theme.system': 'System',
   'theme.light': 'Light',
   'theme.dark': 'Dark',

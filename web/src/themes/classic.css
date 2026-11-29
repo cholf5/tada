@@ -1,0 +1,56 @@
+/**
+ * 经典主题（默认外观）。
+ *
+ * 每个调色板只在这里定义一次：data-palette 缺省即经典日间，
+ * 其余取值由 web/src/lib/theme.ts 解析后写到 <html data-palette="…">。
+ * 「跟随系统」在 JS 侧解析（matchMedia），CSS 不再写媒体查询。
+ *
+ * 与配色无关的形制 token（圆角、选中态）也随主题走；经典取值
+ * 就是历史版本的视觉，勿改数值。
+ */
+
+:root {
+  color-scheme: light;
+
+  --bg: #fbfbfd;
+  --surface: #ffffff;
+  --surface-muted: #f3f4f6;
+  --text: #1c1c1e;
+  --text-secondary: #6b7280;
+  --border: #e5e7eb;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --warning: #b45309;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --dot-default: #9ca3af;
+  --shadow: 0 10px 34px rgba(15, 23, 42, 0.1);
+  --radius: 12px;
+  --radius-sm: 10px;
+  --active-bg: rgba(37, 99, 235, 0.1);
+  --active-text: var(--accent);
+}
+
+:root[data-palette='classic-dark'] {
+  color-scheme: dark;
+
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-muted: #1f232c;
+  --text: #e7e9ee;
+  --text-secondary: #9aa1ad;
+  --border: #2a2f3a;
+  --accent: #6ea8ff;
+  --accent-soft: rgba(110, 168, 255, 0.14);
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --dot-default: #6b7280;
+  --shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+  --radius: 12px;
+  --radius-sm: 10px;
+  --active-bg: rgba(110, 168, 255, 0.14);
+  --active-text: var(--accent);
+}

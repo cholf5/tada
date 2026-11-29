@@ -14,14 +14,23 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Tada</title>
-    <!-- 首屏绘制前套用手动选择的日间/夜间和界面语言。
+    <!-- 首屏绘制前套用外观（风格 × 明暗）和界面语言。
          键名与 web/src/lib/theme.ts、web/src/lib/i18n.ts 保持一致。 -->
     <script>
       (function () {
         try {
+          var style = localStorage.getItem('tada.themeStyle');
           var mode = localStorage.getItem('tada.theme');
-          if (mode === 'light' || mode === 'dark') {
-            document.documentElement.setAttribute('data-theme', mode);
+          var mq = window.matchMedia;
+          var dark =
+            mode === 'dark' ||
+            (mode !== 'light' && !!mq && mq('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
+          if (style === 'fluent') {
+            root.setAttribute('data-style', 'fluent');
+            if (dark) root.setAttribute('data-palette', 'fluent-dark');
+          } else if (dark) {
+            root.setAttribute('data-palette', 'classic-dark');
           }
           var lang = localStorage.getItem('tada.lang');
           if (lang === 'system' || lang === null) {
@@ -29,7 +38,7 @@
           }
           document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
         } catch (error) {
-          /* localStorage 不可用时退回 CSS 的「跟随系统」与浏览器语言 */
+          /* localStorage 不可用时退回经典日间与浏览器语言 */
         }
       })();
     </script>

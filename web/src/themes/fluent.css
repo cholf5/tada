@@ -1,0 +1,142 @@
+/**
+ * Fluent 主题：参照 Microsoft To Do 现行界面的观感（指示性描述，
+ * 不含其任何资产）。配色取自其真实界面的取值；形制是小圆角 +
+ * 任务卡片浮在页面底色上，正文 14px、Segoe UI 字体栈。
+ *
+ * 调色板只定义一次；组件覆盖全部圈在 [data-style='fluent'] 作用域内，
+ * 经典主题一行都不受影响。危险 / 警告色沿用经典取值（参照素材里
+ * 没有对应色，避免凭空发明）。
+ */
+
+:root[data-style='fluent'] {
+  color-scheme: light;
+
+  --bg: #f2f2f2;
+  --surface: #ffffff;
+  --surface-muted: #f5f5f5;
+  --text: #292929;
+  --text-secondary: #6e6e6e;
+  --border: #e0e0e0;
+  --accent: #2564cf;
+  --accent-soft: rgba(37, 100, 207, 0.08);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --warning: #b45309;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --dot-default: #9ca3af;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --radius: 5px;
+  --radius-sm: 4px;
+  --active-bg: #d8e7fa;
+  --active-text: var(--text);
+}
+
+:root[data-style='fluent'][data-palette='fluent-dark'] {
+  color-scheme: dark;
+
+  --bg: #171717;
+  --surface: #202020;
+  --surface-muted: #292929;
+  --text: #e7e7e7;
+  --text-secondary: #929292;
+  --border: #333333;
+  --accent: #80aaff;
+  --accent-soft: rgba(128, 170, 255, 0.12);
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.12);
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --dot-default: #6b7280;
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  --radius: 5px;
+  --radius-sm: 4px;
+  --active-bg: #353535;
+  --active-text: var(--text);
+}
+
+/* ------------------------------------------------------------------ *
+ * 组件覆盖：卡片形制与 To Do 的字号密度。只动观感，不动布局。
+ * ------------------------------------------------------------------ */
+
+:root[data-style='fluent'] body {
+  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+}
+
+/* 任务行变成浮在页面底色上的卡片（经典是透明行，悬停才浮色） */
+:root[data-style='fluent'] .task-row {
+  background: var(--surface);
+  gap: 12px;
+  padding: 8px 14px;
+}
+
+:root[data-style='fluent'] .task-list {
+  gap: 6px;
+}
+
+:root[data-style='fluent'] .task-title {
+  font-size: 14px;
+}
+
+/* 勾选圆参照 To Do 缩小一档（子任务 16px） */
+:root[data-style='fluent'] .checkbox,
+:root[data-style='fluent'] .checkmark {
+  width: 17px;
+  height: 17px;
+}
+
+:root[data-style='fluent'] .subtask-row .checkbox,
+:root[data-style='fluent'] .subtask-row .checkmark {
+  width: 16px;
+  height: 16px;
+}
+
+/* 「添加任务」像 To Do 一样用 accent 蓝示意可输入 */
+:root[data-style='fluent'] .quick-add {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+:root[data-style='fluent'] .quick-add-icon,
+:root[data-style='fluent'] .quick-add input::placeholder {
+  color: var(--accent);
+}
+
+/* 标题收敛到 To Do 的 20px */
+:root[data-style='fluent'] .view-title,
+:root[data-style='fluent'] .list-title-input {
+  font-size: 20px;
+}
+
+/* 侧栏项加高到接近 To Do 的 44px 行高 */
+:root[data-style='fluent'] .sidebar-item {
+  padding: 11px 10px;
+}
+
+/* 弹层与设置卡片收紧圆角 */
+:root[data-style='fluent'] .modal {
+  border-radius: 8px;
+}
+
+:root[data-style='fluent'] .settings-card {
+  border-radius: 6px;
+}
+
+:root[data-style='fluent'] .theme-switch {
+  border-radius: 6px;
+}
+
+:root[data-style='fluent'] .theme-switch button {
+  border-radius: 4px;
+}
+
+/* 输入类控件统一到小圆角（经典是 9px，token 化会改动经典取值，故在此覆盖） */
+:root[data-style='fluent'] .btn,
+:root[data-style='fluent'] .detail-field input,
+:root[data-style='fluent'] .detail-field select,
+:root[data-style='fluent'] .subtask-add input,
+:root[data-style='fluent'] .setting-control input,
+:root[data-style='fluent'] .empty-form input,
+:root[data-style='fluent'] .pair-code-link-row input {
+  border-radius: var(--radius-sm);
+}

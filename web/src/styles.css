@@ -1,71 +1,11 @@
-/* 日间是默认配色；夜间由系统偏好或设置页的 data-theme='dark' 覆盖。 */
+/**
+ * 基础规则与组件样式。调色板不在这里：见 themes/classic.css 与
+ * themes/fluent.css，每个调色板（含圆角等形制 token）各定义一次。
+ * 运行时 <html> 上的 data-style / data-palette 由 web/src/lib/theme.ts
+ * 解析写入，缺省即经典日间。
+ */
 :root {
-  color-scheme: light dark;
-
-  --bg: #fbfbfd;
-  --surface: #ffffff;
-  --surface-muted: #f3f4f6;
-  --text: #1c1c1e;
-  --text-secondary: #6b7280;
-  --border: #e5e7eb;
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.1);
-  --danger: #dc2626;
-  --danger-soft: rgba(220, 38, 38, 0.1);
-  --warning: #b45309;
-  --warning-soft: rgba(245, 158, 11, 0.14);
-  --dot-default: #9ca3af;
-  --shadow: 0 10px 34px rgba(15, 23, 42, 0.1);
-  --radius: 12px;
   --transition: 150ms ease;
-}
-
-/* 跟随系统：没有手动选择（或选了「跟随系统」）时才按系统偏好走。
-   手动选了日间时，即使系统是深色也保持日间。 */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    color-scheme: dark;
-
-    --bg: #0f1115;
-    --surface: #171a21;
-    --surface-muted: #1f232c;
-    --text: #e7e9ee;
-    --text-secondary: #9aa1ad;
-    --border: #2a2f3a;
-    --accent: #6ea8ff;
-    --accent-soft: rgba(110, 168, 255, 0.14);
-    --danger: #ff6b6b;
-    --danger-soft: rgba(255, 107, 107, 0.12);
-    --warning: #fbbf24;
-    --warning-soft: rgba(251, 191, 36, 0.12);
-    --dot-default: #6b7280;
-    --shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
-  }
-}
-
-/* 手动选择夜间：深色值与上面的系统深色保持一致，改一处记得同步另一处。 */
-:root[data-theme='dark'] {
-  color-scheme: dark;
-
-  --bg: #0f1115;
-  --surface: #171a21;
-  --surface-muted: #1f232c;
-  --text: #e7e9ee;
-  --text-secondary: #9aa1ad;
-  --border: #2a2f3a;
-  --accent: #6ea8ff;
-  --accent-soft: rgba(110, 168, 255, 0.14);
-  --danger: #ff6b6b;
-  --danger-soft: rgba(255, 107, 107, 0.12);
-  --warning: #fbbf24;
-  --warning-soft: rgba(251, 191, 36, 0.12);
-  --dot-default: #6b7280;
-  --shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
-}
-
-/* 手动选择日间：系统是深色时也要让原生控件保持日间外观。 */
-:root[data-theme='light'] {
-  color-scheme: light;
 }
 
 * {
@@ -177,7 +117,7 @@ button {
   width: 100%;
   padding: 9px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-size: 14px;
@@ -190,8 +130,8 @@ button {
 }
 
 .sidebar-item.is-active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--active-bg);
+  color: var(--active-text);
   font-weight: 600;
 }
 
@@ -222,7 +162,7 @@ button {
 }
 
 .sidebar-item.is-active .list-count {
-  color: var(--accent);
+  color: var(--active-text);
 }
 
 .list-dot {
@@ -267,7 +207,7 @@ button {
   gap: 9px;
   margin-top: 4px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   transition: background-color var(--transition);
 }
@@ -332,7 +272,7 @@ button {
   max-width: 520px;
   padding: 8px 12px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--surface-muted);
   color: var(--text-secondary);
   transition:
@@ -593,7 +533,7 @@ button.sync-badge:hover {
   gap: 9px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -622,7 +562,7 @@ button.sync-badge:hover {
   margin-bottom: 18px;
   padding: 10px 13px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   transition: border-color var(--transition);
 }
@@ -665,7 +605,7 @@ button.sync-badge:hover {
   align-items: flex-start;
   gap: 9px;
   padding: 9px 8px 9px 2px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   transition: background-color var(--transition), opacity var(--transition);
 }
 
@@ -892,7 +832,7 @@ button.sync-badge:hover {
   min-width: 190px;
   padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -1088,7 +1028,7 @@ button.sync-badge:hover {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-size: 20px;
@@ -1105,7 +1045,7 @@ button.sync-badge:hover {
   min-height: 96px;
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-size: 14px;
@@ -1665,7 +1605,7 @@ button.sync-badge:hover {
 .pairing-form input {
   padding: 11px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
   font-size: 15px;
@@ -1679,7 +1619,7 @@ button.sync-badge:hover {
 
 .banner {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
 }
 

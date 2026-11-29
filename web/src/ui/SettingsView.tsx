@@ -12,7 +12,14 @@ import {
   type MessageKey,
 } from '../lib/i18n';
 import type { PersistStatus } from '../lib/storage';
-import { readStoredThemeMode, setThemeMode, type ThemeMode } from '../lib/theme';
+import {
+  readStoredThemeMode,
+  readStoredThemeStyle,
+  setThemeMode,
+  setThemeStyle,
+  type ThemeMode,
+  type ThemeStyle,
+} from '../lib/theme';
 import type { SyncEngine, SyncSnapshot } from '../sync/engine';
 import { BrandingCard } from './BrandingCard';
 import { PairCodePanel } from './PairCodePanel';
@@ -23,6 +30,11 @@ const THEME_OPTIONS: { value: ThemeMode; labelKey: MessageKey }[] = [
   { value: 'system', labelKey: 'theme.system' },
   { value: 'light', labelKey: 'theme.light' },
   { value: 'dark', labelKey: 'theme.dark' },
+];
+
+const STYLE_OPTIONS: { value: ThemeStyle; labelKey: MessageKey }[] = [
+  { value: 'classic', labelKey: 'style.classic' },
+  { value: 'fluent', labelKey: 'style.fluent' },
 ];
 
 /** 语言名称按惯例用各自的语言写，不随界面语言变化 */
@@ -69,11 +81,17 @@ export function SettingsView({
   const [reseeded, setReseeded] = useState<number | null>(null);
   const [exported, setExported] = useState<string | null>(null);
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => readStoredThemeMode());
+  const [themeStyle, setThemeStyleState] = useState<ThemeStyle>(() => readStoredThemeStyle());
   const [langMode, setLangModeState] = useState<LangMode>(() => readStoredLangMode());
 
   const changeTheme = (mode: ThemeMode) => {
     setThemeModeState(mode);
     setThemeMode(mode);
+  };
+
+  const changeThemeStyle = (style: ThemeStyle) => {
+    setThemeStyleState(style);
+    setThemeStyle(style);
   };
 
   const changeLanguage = (mode: LangMode) => {
@@ -161,7 +179,32 @@ export function SettingsView({
       <div className="settings-card">
         <div className="setting-row">
           <div>
-            <div className="setting-label">{t('settings.appearance')}</div>
+            <div className="setting-label">{t('settings.styleGroup')}</div>
+            <div className="setting-hint">{t('settings.styleHint')}</div>
+          </div>
+          <div className="setting-control">
+            <div
+              className="theme-switch"
+              role="group"
+              aria-label={t('settings.styleGroup')}
+            >
+              {STYLE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={themeStyle === option.value}
+                  onClick={() => changeThemeStyle(option.value)}
+                >
+                  {t(option.labelKey)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-label">{t('settings.themeGroup')}</div>
             <div className="setting-hint">{t('settings.appearanceHint')}</div>
           </div>
           <div className="setting-control">
