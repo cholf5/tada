@@ -322,85 +322,88 @@ export function TaskDetail({
         </div>
       )}
 
-      {isSubtask ? null : (
-        <div className="detail-options">
-          {showTaskExtras ? (
-            <button
-              type="button"
-              className={`detail-option is-primary${inMyDay ? ' is-active' : ''}`}
-              aria-pressed={inMyDay}
-              onClick={() => void actions.setTaskMyDay(task.id, !inMyDay)}
-            >
-              <Icon name="sunrise" size={17} />
-              <span>{inMyDay ? t('task.removeFromMyDay') : t('task.addToMyDay')}</span>
-            </button>
-          ) : null}
-
-          {/* 截止日期：原生 date input 透明覆盖整行，清除按钮要盖在 input 之上 */}
-          <div className="detail-option detail-option-date" onClick={openDuePicker}>
-            <Icon name="calendar" size={17} />
-            <span
-              className={
-                task.dueAt && isOverdue(task.dueAt, today) ? 'is-overdue' : undefined
-              }
-            >
-              {task.dueAt ? formatDue(task.dueAt, today, lang) : t('detail.dueDate')}
-            </span>
-            {task.dueAt ? (
-              <button
-                type="button"
-                className="icon-btn tiny detail-option-clear"
-                aria-label={t('detail.clearDueDate')}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void actions.updateTask(task.id, { dueAt: null });
-                }}
-              >
-                <Icon name="close" size={14} />
-              </button>
-            ) : null}
-            <input
-              ref={dueDateInputRef}
-              className="detail-option-date-input"
-              type="date"
-              value={task.dueAt ?? ''}
-              aria-label={t('detail.dueDate')}
-              onChange={(event) => {
-                void actions.updateTask(task.id, { dueAt: event.target.value || null });
-              }}
-            />
-          </div>
-
-          <label className="detail-option">
-            <Icon name="list" size={17} />
-            <span>{t('detail.list')}</span>
-            <span className="detail-option-select">
-              <select
-                value={task.listId}
-                onChange={(event) => {
-                  void actions.moveTask(task.id, event.target.value);
-                }}
-              >
-                {lists.map((list) => (
-                  <option key={list.id} value={list.id}>
-                    {listDisplayName(list, t)}
-                  </option>
-                ))}
-              </select>
-              <Icon name="chevron" size={14} />
-            </span>
-          </label>
-
+      {/* 选项行：我的一天 / 截止日期 / 所属列表只给顶层任务（子任务跟随父任务）；
+          复制 Markdown 对子任务同样可用（仅复制标题与备注），不能丢这个入口 */}
+      <div className="detail-options">
+        {showTaskExtras ? (
           <button
             type="button"
-            className="detail-option"
-            onClick={() => void handleCopyMarkdown()}
+            className={`detail-option is-primary${inMyDay ? ' is-active' : ''}`}
+            aria-pressed={inMyDay}
+            onClick={() => void actions.setTaskMyDay(task.id, !inMyDay)}
           >
-            <Icon name={copied ? 'check' : 'clipboardCopy'} size={17} />
-            <span>{t('task.copyMarkdown')}</span>
+            <Icon name="sunrise" size={17} />
+            <span>{inMyDay ? t('task.removeFromMyDay') : t('task.addToMyDay')}</span>
           </button>
-        </div>
-      )}
+        ) : null}
+
+        {isSubtask ? null : (
+          <>
+            {/* 截止日期：原生 date input 透明覆盖整行，清除按钮要盖在 input 之上 */}
+            <div className="detail-option detail-option-date" onClick={openDuePicker}>
+              <Icon name="calendar" size={17} />
+              <span
+                className={
+                  task.dueAt && isOverdue(task.dueAt, today) ? 'is-overdue' : undefined
+                }
+              >
+                {task.dueAt ? formatDue(task.dueAt, today, lang) : t('detail.dueDate')}
+              </span>
+              {task.dueAt ? (
+                <button
+                  type="button"
+                  className="icon-btn tiny detail-option-clear"
+                  aria-label={t('detail.clearDueDate')}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void actions.updateTask(task.id, { dueAt: null });
+                  }}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              ) : null}
+              <input
+                ref={dueDateInputRef}
+                type="date"
+                value={task.dueAt ?? ''}
+                aria-label={t('detail.dueDate')}
+                onChange={(event) => {
+                  void actions.updateTask(task.id, { dueAt: event.target.value || null });
+                }}
+              />
+            </div>
+
+            <label className="detail-option">
+              <Icon name="list" size={17} />
+              <span>{t('detail.list')}</span>
+              <span className="detail-option-select">
+                <select
+                  value={task.listId}
+                  onChange={(event) => {
+                    void actions.moveTask(task.id, event.target.value);
+                  }}
+                >
+                  {lists.map((list) => (
+                    <option key={list.id} value={list.id}>
+                      {listDisplayName(list, t)}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="chevron" size={14} />
+              </span>
+            </label>
+          </>
+        )}
+
+        <button
+          type="button"
+          className="detail-option"
+          onClick={() => void handleCopyMarkdown()}
+        >
+          <Icon name={copied ? 'check' : 'clipboardCopy'} size={17} />
+          <span>{t('task.copyMarkdown')}</span>
+        </button>
+      </div>
 
       {/* 备注是 Markdown 源文本：编辑走「写入 / 预览」两态，保存链路在 NotesEditor 内 */}
       <NotesEditor

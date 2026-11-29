@@ -1081,15 +1081,6 @@ button.sync-badge:hover {
   fill: currentColor;
 }
 
-/* 我的一天按钮（详情头部）：已加入时高亮为强调色，描边日出加填充 */
-.myday-btn.is-active {
-  color: var(--accent);
-}
-
-.myday-btn.is-active svg {
-  fill: var(--accent-soft);
-}
-
 /* ---- 右键 /「⋯」统一菜单：portal 到 body，fixed 定位，样式走主题变量 ---- */
 .context-menu {
   position: fixed;
@@ -1403,7 +1394,7 @@ button.sync-badge:hover {
   font-size: 14px;
   line-height: 1.55;
   resize: vertical;
-  outline: none;
+  /* 焦点指示交给全局 :focus-visible（文本域聚焦必命中），不能在这里 outline:none 吞掉 */
 }
 
 /* 备注编辑器：写入 / 预览两态共用一个框架，切换用 hidden（分支都保持挂载）。
@@ -1438,6 +1429,11 @@ button.sync-badge:hover {
   padding: 3px 8px;
   font-size: 12px;
   border-radius: 5px;
+}
+
+/* 备注卡自身是 surface-muted 底，切换条默认底色与之同色会融进卡片：垫一层 surface */
+.detail-notes-wrap .theme-switch {
+  background: var(--surface);
 }
 
 /* 预览态的 Markdown 排版（GitHub 风格缩到 14px 基准），配色全部走主题变量。
@@ -1688,7 +1684,7 @@ button.sync-badge:hover {
   background: transparent;
   color: var(--text);
   font-size: 14px;
-  outline: none;
+  /* 同 .detail-notes：焦点指示走全局 :focus-visible */
 }
 
 .step-add input::placeholder {

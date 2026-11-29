@@ -90,8 +90,8 @@
   height: 17px;
 }
 
-:root[data-style='fluent'] .subtask-row .checkbox,
-:root[data-style='fluent'] .subtask-row .checkmark {
+:root[data-style='fluent'] .step-row .checkbox,
+:root[data-style='fluent'] .step-row .checkmark {
   width: 16px;
   height: 16px;
 }
@@ -133,9 +133,6 @@
 
 /* 输入类控件统一到小圆角（经典是 9px，token 化会改动经典取值，故在此覆盖） */
 :root[data-style='fluent'] .btn,
-:root[data-style='fluent'] .detail-field input,
-:root[data-style='fluent'] .detail-field select,
-:root[data-style='fluent'] .subtask-add input,
 :root[data-style='fluent'] .setting-control input,
 :root[data-style='fluent'] .empty-form input,
 :root[data-style='fluent'] .pair-code-link-row input {
