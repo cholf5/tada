@@ -3,8 +3,10 @@ import type { TadaDb, ListRow, TaskRow } from '../db/schema';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
+import { usePrefs } from '../hooks/usePrefs';
 import { listColor } from '../lib/colors';
 import { listDisplayName } from '../lib/listName';
+import { sortStarredFirst } from '../lib/starredFirst';
 import { EmptyState } from './EmptyState';
 import { TaskRow as TaskItem } from './TaskRow';
 import type { TaskHandlers } from './taskHandlers';
@@ -24,6 +26,7 @@ export function AllView({
   selectedTaskId?: string | null;
 }) {
   const { t } = useI18n();
+  const { starredToTop } = usePrefs();
   const tasks =
     useLive(async () => {
       const [currentLists, rows] = await Promise.all([
@@ -67,7 +70,7 @@ export function AllView({
                   <span className="badge-count">{groupTasks.length}</span>
                 </h2>
                 <ul className="task-list">
-                  {groupTasks.map((task) => (
+                  {sortStarredFirst(groupTasks, starredToTop).map((task) => (
                     <TaskItem
                       key={task.id}
                       task={task}

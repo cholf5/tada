@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import * as repo from '../db/repo';
 import type { RepoDeps, TaskPatch } from '../db/repo';
 import type { SyncEngine } from '../sync/engine';
+import { getPrefs } from '../lib/prefs';
 import type { View } from '../state/view';
 
 export interface AppActions {
@@ -73,6 +74,8 @@ export function useActions(deps: RepoDeps, engine: SyncEngine): AppActions {
           repo.createTask(deps, listId, title, {
             dueAt: options?.dueAt ?? null,
             myDay: options?.myDay,
+            // 新任务落在头部还是尾部由本机偏好决定（repo 保持与偏好解耦）
+            at: getPrefs().newTaskAtTop ? 'start' : 'end',
           }),
         ),
       createSubtask: (parentId, title) => notify(repo.createSubtask(deps, parentId, title)),

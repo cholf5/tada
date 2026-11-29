@@ -23,6 +23,7 @@ import { brandIconUrl } from '../lib/branding';
 import { listColor } from '../lib/colors';
 import { readCollapsedGroupIds, writeCollapsedGroupIds } from '../lib/collapsedGroups';
 import type { MessageKey } from '../lib/i18n';
+import { confirmDelete, getContextMenuEnabled } from '../lib/prefs';
 import { groupSidebarLists, type SidebarGroupSection } from '../lib/sidebarGroups';
 import type { View } from '../state/view';
 import { ContextMenu, useContextMenu } from './ContextMenu';
@@ -32,7 +33,6 @@ import { useSortableSensors } from './useSortableSensors';
 
 const NAV: { view: View; labelKey: MessageKey; icon: IconName }[] = [
   { view: { kind: 'myday' }, labelKey: 'nav.myday', icon: 'sunrise' },
-  { view: { kind: 'today' }, labelKey: 'nav.today', icon: 'sun' },
   { view: { kind: 'planned' }, labelKey: 'nav.planned', icon: 'calendar' },
   { view: { kind: 'important' }, labelKey: 'nav.important', icon: 'star' },
   { view: { kind: 'all' }, labelKey: 'nav.all', icon: 'inbox' },
@@ -143,7 +143,7 @@ function SortableListButton({
     onDuplicate: onDuplicateList,
     onPrint: onPrintList,
     onDelete: () => {
-      if (window.confirm(t('list.deleteConfirm', { name: list.name }))) onDeleteList();
+      if (confirmDelete(t('list.deleteConfirm', { name: list.name }))) onDeleteList();
     },
   });
 
@@ -163,6 +163,7 @@ function SortableListButton({
           onNavigate({ kind: 'list', id: list.id });
         }}
         onContextMenu={(event) => {
+          if (!getContextMenuEnabled()) return;
           event.preventDefault();
           menu.openAt({ x: event.clientX, y: event.clientY });
         }}
@@ -243,7 +244,7 @@ function GroupSection({
     onUngroup: () => {
       if (draggedRef.current) return;
       // 与组头垃圾桶按钮同一确认：组内列表回到未分组，不删列表
-      if (window.confirm(t('group.deleteConfirm', { name: section.group.name }))) {
+      if (confirmDelete(t('group.deleteConfirm', { name: section.group.name }))) {
         onDelete(section.group.id);
       }
     },
@@ -289,6 +290,7 @@ function GroupSection({
         className={`group-header${isDragging ? ' is-dragging' : ''}`}
         style={{ transform: CSS.Translate.toString(transform), transition }}
         onContextMenu={(event) => {
+          if (!getContextMenuEnabled()) return;
           event.preventDefault();
           menu.openAt({ x: event.clientX, y: event.clientY });
         }}
@@ -334,7 +336,7 @@ function GroupSection({
             aria-label={t('group.delete')}
             onClick={() => {
               if (draggedRef.current) return;
-              if (window.confirm(t('group.deleteConfirm', { name: section.group.name }))) {
+              if (confirmDelete(t('group.deleteConfirm', { name: section.group.name }))) {
                 onDelete(section.group.id);
               }
             }}
@@ -389,6 +391,7 @@ export function Sidebar({
   mydayCount,
   plannedCount,
   importantCount,
+  smartVisible,
   view,
   open,
   onNavigate,
@@ -412,6 +415,8 @@ export function Sidebar({
   plannedCount: number;
   /** 「重要」入口的未完成星标计数；与 ImportantView 的任务总数同口径 */
   importantCount: number;
+  /** 四个可开关智能列表的可见性：显示开关 + 自动隐藏 + 当前视图豁免，在 Workspace 统一算好 */
+  smartVisible: { planned: boolean; important: boolean; all: boolean; completed: boolean };
   view: View;
   open: boolean;
   onNavigate: (view: View) => void;
@@ -598,7 +603,21 @@ export function Sidebar({
       </div>
 
       <nav className="sidebar-nav">
-        {NAV.map((item) => {
+        {NAV.filter((item) => {
+          // 我的一天固定显示；其余四个智能列表的可见性由设置开关 + 自动隐藏决定
+          switch (item.view.kind) {
+            case 'planned':
+              return smartVisible.planned;
+            case 'important':
+              return smartVisible.important;
+            case 'all':
+              return smartVisible.all;
+            case 'completed':
+              return smartVisible.completed;
+            default:
+              return true;
+          }
+        }).map((item) => {
           // 「任务」是 list 视图，命中判断必须比对 id，不能只看 kind
           const active =
             item.view.kind === 'list'

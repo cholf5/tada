@@ -5,6 +5,7 @@ import { getMeta, setMeta, type TadaDb } from '../db/schema';
 import { useAutoToday } from '../hooks/useAutoToday';
 import { useI18n } from '../hooks/useI18n';
 import { useLive } from '../hooks/useLive';
+import { usePrefs } from '../hooks/usePrefs';
 import { formatLastSync } from '../lib/dates';
 import { setAutoToday } from '../lib/myday';
 import {
@@ -13,6 +14,7 @@ import {
   type LangMode,
   type MessageKey,
 } from '../lib/i18n';
+import { setPrefs, type Prefs } from '../lib/prefs';
 import type { PersistStatus } from '../lib/storage';
 import {
   readStoredThemeMode,
@@ -45,6 +47,67 @@ const LANG_OPTIONS: { value: LangMode; labelKey: MessageKey | null; label: strin
   { value: 'zh', labelKey: null, label: '中文' },
   { value: 'en', labelKey: null, label: 'English' },
 ];
+
+/** 设置分组页签：只影响当前页显示，选择本身不持久化（每次进设置都从「常规」开始） */
+type SettingsTab = 'general' | 'smart' | 'appearance' | 'sync';
+
+const TABS: { value: SettingsTab; labelKey: MessageKey }[] = [
+  { value: 'general', labelKey: 'settings.tab.general' },
+  { value: 'smart', labelKey: 'settings.tab.smart' },
+  { value: 'appearance', labelKey: 'settings.tab.appearance' },
+  { value: 'sync', labelKey: 'settings.tab.sync' },
+];
+
+/** 布尔偏好行：沿用 theme-switch On/Off 分段按钮的既有形态 */
+function PrefToggleRow({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="setting-row">
+      <div>
+        <div className="setting-label">{label}</div>
+        {hint ? <div className="setting-hint">{hint}</div> : null}
+      </div>
+      <div className="setting-control">
+        <div className="theme-switch" role="group" aria-label={label}>
+          <button type="button" aria-pressed={value} onClick={() => onChange(true)}>
+            {t('prefs.on')}
+          </button>
+          <button type="button" aria-pressed={!value} onClick={() => onChange(false)}>
+            {t('prefs.off')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 一组写进 prefs 的开关行：标签 / 提示 / 字段名 / 当前值一次给齐 */
+function PrefRows({ rows }: { rows: { key: keyof Prefs; label: string; hint?: string }[] }) {
+  const prefs = usePrefs();
+  return (
+    <>
+      {rows.map((row) => (
+        <PrefToggleRow
+          key={row.key}
+          label={row.label}
+          hint={row.hint}
+          value={prefs[row.key]}
+          onChange={(next) => setPrefs({ [row.key]: next })}
+        />
+      ))}
+    </>
+  );
+}
 
 export function SettingsView({
   db,
@@ -80,6 +143,7 @@ export function SettingsView({
   // 开关状态来自模块级 store（useAutoToday），切换后我的一天视图与侧栏计数即时跟随
   const autoToday = useAutoToday();
 
+  const [tab, setTab] = useState<SettingsTab>('general');
   const [name, setName] = useState(storedName);
   const [saved, setSaved] = useState(false);
   const [reseeded, setReseeded] = useState<number | null>(null);
@@ -180,270 +244,346 @@ export function SettingsView({
 
       {notice ? <div className="banner warning settings-banner">{notice}</div> : null}
 
-      <div className="settings-card">
-        <div className="setting-row">
-          <div>
-            <div className="setting-label">{t('settings.styleGroup')}</div>
-            <div className="setting-hint">{t('settings.styleHint')}</div>
-          </div>
-          <div className="setting-control">
-            <div
-              className="theme-switch"
-              role="group"
-              aria-label={t('settings.styleGroup')}
+      {/* 桌面端页签竖排在左、内容在右（加页签往下长即可）；窄屏回落为横排分段按钮 */}
+      <div className="settings-body">
+        <div className="theme-switch settings-tabs" role="group" aria-label={t('nav.settings')}>
+          {TABS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              aria-pressed={tab === item.value}
+              onClick={() => setTab(item.value)}
             >
-              {STYLE_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={themeStyle === option.value}
-                  onClick={() => changeThemeStyle(option.value)}
-                >
-                  {t(option.labelKey)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="setting-row">
-          <div>
-            <div className="setting-label">{t('settings.themeGroup')}</div>
-            <div className="setting-hint">{t('settings.appearanceHint')}</div>
-          </div>
-          <div className="setting-control">
-            <div
-              className="theme-switch"
-              role="group"
-              aria-label={t('settings.themeGroup')}
-            >
-              {THEME_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={themeMode === option.value}
-                  onClick={() => changeTheme(option.value)}
-                >
-                  {t(option.labelKey)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="settings-card">
-        <div className="setting-row">
-          <div>
-            <div className="setting-label">{t('settings.language')}</div>
-            <div className="setting-hint">{t('settings.languageHint')}</div>
-          </div>
-          <div className="setting-control">
-            <div
-              className="theme-switch"
-              role="group"
-              aria-label={t('settings.languageGroup')}
-            >
-              {LANG_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={langMode === option.value}
-                  onClick={() => changeLanguage(option.value)}
-                >
-                  {option.labelKey ? t(option.labelKey) : option.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="settings-card">
-        <div className="setting-row">
-          <div>
-            <div className="setting-label">{t('settings.myday')}</div>
-            <div className="setting-hint">{t('myday.autoTodayHint')}</div>
-          </div>
-          <div className="setting-control">
-            <div
-              className="theme-switch"
-              role="group"
-              aria-label={t('myday.autoTodaySetting')}
-            >
-              <button
-                type="button"
-                aria-pressed={autoToday}
-                onClick={() => setAutoToday(true)}
-              >
-                {t('myday.autoTodayOn')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={!autoToday}
-                onClick={() => setAutoToday(false)}
-              >
-                {t('myday.autoTodayOff')}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="settings-card">
-        <div className="setting-row">
-          <div>
-            <div className="setting-label">{t('settings.localData')}</div>
-            <div className="setting-hint">{persistenceHint}</div>
-          </div>
-          <div className="setting-control">
-            <button type="button" className="btn" onClick={() => void handleExport()}>
-              {t('settings.export')}
+              {t(item.labelKey)}
             </button>
-          </div>
+          ))}
         </div>
-        <div className="setting-row">
-          <div className="setting-hint">
-            {t('settings.backupHint')}
-            {exported ? ` ${t('settings.exported', { file: exported })}` : ''}
-          </div>
-        </div>
-      </div>
 
-      {connected ? (
-        <div className="settings-card">
-          <div className="setting-row">
-            <div>
-              <div className="setting-label">{t('settings.deviceName')}</div>
-              <div className="setting-hint">{t('settings.deviceNameHint')}</div>
-            </div>
-            <div className="setting-control">
-              <input
-                value={name}
-                aria-label={t('settings.deviceName')}
-                maxLength={64}
-                onChange={(event) => setName(event.target.value)}
-                onBlur={() => void saveName()}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    event.currentTarget.blur();
-                  }
-                }}
+        <div className="settings-panel">
+          {tab === 'general' ? (
+            <div className="settings-card">
+              <PrefRows
+                rows={[
+                  {
+                    key: 'confirmDelete',
+                    label: t('prefs.confirmDelete'),
+                    hint: t('prefs.confirmDeleteHint'),
+                  },
+                  {
+                    key: 'newTaskAtTop',
+                    label: t('prefs.newTaskAtTop'),
+                    hint: t('prefs.newTaskAtTopHint'),
+                  },
+                  {
+                    key: 'starredToTop',
+                    label: t('prefs.starredToTop'),
+                    hint: t('prefs.starredToTopHint'),
+                  },
+                  {
+                    key: 'completionSound',
+                    label: t('prefs.completionSound'),
+                    hint: t('prefs.completionSoundHint'),
+                  },
+                  {
+                    key: 'contextMenu',
+                    label: t('prefs.contextMenu'),
+                    hint: t('prefs.contextMenuHint'),
+                  },
+                ]}
               />
-              {saved ? <span className="saved-hint">{t('common.saved')}</span> : null}
             </div>
-          </div>
-        </div>
-      ) : null}
+          ) : null}
 
-      {connected && token ? <BrandingCard token={token} /> : null}
-
-      <div className="settings-card">
-        <div className="setting-row">
-          <div>
-            <div className="setting-label">{t('settings.relay')}</div>
-            <div className="setting-hint">
-              {connected
-                ? (sync.lastError ?? t('settings.relayConnected'))
-                : t('settings.relayDisconnected')}
-            </div>
-          </div>
-          <div className="setting-control">
-            <SyncBadge sync={sync} />
-          </div>
-        </div>
-
-        {connected ? (
-          <>
-            <div className="setting-row">
-              <div className="setting-label">{t('settings.lastSync')}</div>
-              <div className="setting-value">{formatLastSync(lastSyncedAt, lang)}</div>
-            </div>
-
-            <div className="setting-row">
-              <div className="setting-label">{t('settings.pending')}</div>
-              <div className="setting-value">
-                {t('settings.pendingCount', { count: pending })}
-              </div>
-            </div>
-
-            {quarantined > 0 ? (
-              <div className="setting-row">
-                <div>
-                  <div className="setting-label">{t('settings.quarantined')}</div>
-                  <div className="setting-hint">
-                    {t('settings.quarantinedHint', { count: quarantined })}
+          {tab === 'smart' ? (
+            <>
+              <div className="settings-card">
+                <div className="setting-row">
+                  <div>
+                    <div className="setting-label">{t('settings.smartLists')}</div>
+                    <div className="setting-hint">{t('settings.smartHint')}</div>
                   </div>
                 </div>
-                <div className="setting-control">
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      void clearQuarantine(db);
-                    }}
-                  >
-                    {t('settings.clearQuarantine')}
-                  </button>
+                <PrefRows
+                  rows={[
+                    {
+                      key: 'smartImportant',
+                      label: t('prefs.showSmart', { name: t('nav.important') }),
+                    },
+                    {
+                      key: 'smartPlanned',
+                      label: t('prefs.showSmart', { name: t('nav.planned') }),
+                    },
+                    {
+                      key: 'smartAll',
+                      label: t('prefs.showSmart', { name: t('nav.all') }),
+                    },
+                    {
+                      key: 'smartCompleted',
+                      label: t('prefs.showSmart', { name: t('nav.completed') }),
+                    },
+                    {
+                      key: 'hideEmptySmartLists',
+                      label: t('prefs.hideEmpty'),
+                      hint: t('prefs.hideEmptyHint'),
+                    },
+                  ]}
+                />
+              </div>
+
+              <div className="settings-card">
+                <PrefToggleRow
+                  label={t('myday.autoTodaySetting')}
+                  hint={t('myday.autoTodayHint')}
+                  value={autoToday}
+                  onChange={setAutoToday}
+                />
+              </div>
+            </>
+          ) : null}
+
+          {tab === 'appearance' ? (
+            <>
+              <div className="settings-card">
+                <div className="setting-row">
+                  <div>
+                    <div className="setting-label">{t('settings.styleGroup')}</div>
+                    <div className="setting-hint">{t('settings.styleHint')}</div>
+                  </div>
+                  <div className="setting-control">
+                    <div
+                      className="theme-switch"
+                      role="group"
+                      aria-label={t('settings.styleGroup')}
+                    >
+                      {STYLE_OPTIONS.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={themeStyle === option.value}
+                          onClick={() => changeThemeStyle(option.value)}
+                        >
+                          {t(option.labelKey)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="setting-row">
+                  <div>
+                    <div className="setting-label">{t('settings.themeGroup')}</div>
+                    <div className="setting-hint">{t('settings.appearanceHint')}</div>
+                  </div>
+                  <div className="setting-control">
+                    <div
+                      className="theme-switch"
+                      role="group"
+                      aria-label={t('settings.themeGroup')}
+                    >
+                      {THEME_OPTIONS.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={themeMode === option.value}
+                          onClick={() => changeTheme(option.value)}
+                        >
+                          {t(option.labelKey)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
-            ) : null}
 
-            <div className="setting-row">
-              <div className="setting-label">{t('settings.cursor')}</div>
-              <div className="setting-value">{lastSeq}</div>
-            </div>
+              <div className="settings-card">
+                <div className="setting-row">
+                  <div>
+                    <div className="setting-label">{t('settings.language')}</div>
+                    <div className="setting-hint">{t('settings.languageHint')}</div>
+                  </div>
+                  <div className="setting-control">
+                    <div
+                      className="theme-switch"
+                      role="group"
+                      aria-label={t('settings.languageGroup')}
+                    >
+                      {LANG_OPTIONS.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          aria-pressed={langMode === option.value}
+                          onClick={() => changeLanguage(option.value)}
+                        >
+                          {option.labelKey ? t(option.labelKey) : option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : null}
 
-            {token ? <PairCodePanel token={token} /> : null}
-          </>
-        ) : (
-          <div className="relay-form-wrap">
-            <PairingForm
-              initialDeviceName={storedName}
-              initialCode={initialPairCode}
-              onPair={onPair}
-            />
-            <p className="settings-footnote relay-footnote">
-              {t('settings.pairingFootnote')}
-            </p>
-          </div>
-        )}
+          {tab === 'sync' ? (
+            <>
+              <div className="settings-card">
+                <div className="setting-row">
+                  <div>
+                    <div className="setting-label">{t('settings.localData')}</div>
+                    <div className="setting-hint">{persistenceHint}</div>
+                  </div>
+                  <div className="setting-control">
+                    <button type="button" className="btn" onClick={() => void handleExport()}>
+                      {t('settings.export')}
+                    </button>
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div className="setting-hint">
+                    {t('settings.backupHint')}
+                    {exported ? ` ${t('settings.exported', { file: exported })}` : ''}
+                  </div>
+                </div>
+              </div>
+
+              {connected ? (
+                <div className="settings-card">
+                  <div className="setting-row">
+                    <div>
+                      <div className="setting-label">{t('settings.deviceName')}</div>
+                      <div className="setting-hint">{t('settings.deviceNameHint')}</div>
+                    </div>
+                    <div className="setting-control">
+                      <input
+                        value={name}
+                        aria-label={t('settings.deviceName')}
+                        maxLength={64}
+                        onChange={(event) => setName(event.target.value)}
+                        onBlur={() => void saveName()}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault();
+                            event.currentTarget.blur();
+                          }
+                        }}
+                      />
+                      {saved ? <span className="saved-hint">{t('common.saved')}</span> : null}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {connected && token ? <BrandingCard token={token} /> : null}
+
+              <div className="settings-card">
+                <div className="setting-row">
+                  <div>
+                    <div className="setting-label">{t('settings.relay')}</div>
+                    <div className="setting-hint">
+                      {connected
+                        ? (sync.lastError ?? t('settings.relayConnected'))
+                        : t('settings.relayDisconnected')}
+                    </div>
+                  </div>
+                  <div className="setting-control">
+                    <SyncBadge sync={sync} />
+                  </div>
+                </div>
+
+                {connected ? (
+                  <>
+                    <div className="setting-row">
+                      <div className="setting-label">{t('settings.lastSync')}</div>
+                      <div className="setting-value">{formatLastSync(lastSyncedAt, lang)}</div>
+                    </div>
+
+                    <div className="setting-row">
+                      <div className="setting-label">{t('settings.pending')}</div>
+                      <div className="setting-value">
+                        {t('settings.pendingCount', { count: pending })}
+                      </div>
+                    </div>
+
+                    {quarantined > 0 ? (
+                      <div className="setting-row">
+                        <div>
+                          <div className="setting-label">{t('settings.quarantined')}</div>
+                          <div className="setting-hint">
+                            {t('settings.quarantinedHint', { count: quarantined })}
+                          </div>
+                        </div>
+                        <div className="setting-control">
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => {
+                              void clearQuarantine(db);
+                            }}
+                          >
+                            {t('settings.clearQuarantine')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div className="setting-row">
+                      <div className="setting-label">{t('settings.cursor')}</div>
+                      <div className="setting-value">{lastSeq}</div>
+                    </div>
+
+                    {token ? <PairCodePanel token={token} /> : null}
+                  </>
+                ) : (
+                  <div className="relay-form-wrap">
+                    <PairingForm
+                      initialDeviceName={storedName}
+                      initialCode={initialPairCode}
+                      onPair={onPair}
+                    />
+                    <p className="settings-footnote relay-footnote">
+                      {t('settings.pairingFootnote')}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {connected ? (
+                <>
+                  <div className="settings-actions">
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={sync.status === 'syncing'}
+                      onClick={() => {
+                        void engine.syncNow();
+                      }}
+                    >
+                      {sync.status === 'syncing' ? t('settings.syncing') : t('settings.syncNow')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={sync.status === 'syncing'}
+                      onClick={() => {
+                        void handleReseed();
+                      }}
+                    >
+                      {reseeded !== null
+                        ? t('settings.reseedDone', { count: reseeded })
+                        : t('settings.reseed')}
+                    </button>
+                    <button type="button" className="btn danger-outline" onClick={handleUnpair}>
+                      {t('settings.unpair')}
+                    </button>
+                  </div>
+
+                  <p className="settings-footnote">{t('settings.reseedFootnote')}</p>
+                </>
+              ) : null}
+            </>
+          ) : null}
+        </div>
       </div>
-
-      {connected ? (
-        <>
-          <div className="settings-actions">
-            <button
-              type="button"
-              className="btn primary"
-              disabled={sync.status === 'syncing'}
-              onClick={() => {
-                void engine.syncNow();
-              }}
-            >
-              {sync.status === 'syncing' ? t('settings.syncing') : t('settings.syncNow')}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={sync.status === 'syncing'}
-              onClick={() => {
-                void handleReseed();
-              }}
-            >
-              {reseeded !== null
-                ? t('settings.reseedDone', { count: reseeded })
-                : t('settings.reseed')}
-            </button>
-            <button type="button" className="btn danger-outline" onClick={handleUnpair}>
-              {t('settings.unpair')}
-            </button>
-          </div>
-
-          <p className="settings-footnote">{t('settings.reseedFootnote')}</p>
-        </>
-      ) : null}
     </section>
   );
 }

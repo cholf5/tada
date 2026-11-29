@@ -71,9 +71,6 @@ const zh = {
   'myday.emptyHint': '从其他列表把任务加进来，或直接在下面输入新建。每天都是空白的一天，未完成的任务仍留在原列表。',
   'myday.dueToday': '今天截止',
 
-  'today.count': '{count} 个到期',
-  'today.emptyTitle': '今天没有到期的任务',
-  'today.emptyHint': '给任务设置截止日期，它就会出现在这里。',
   'today.overdue': '逾期',
 
   'planned.count': '{count} 个待办',
@@ -102,7 +99,7 @@ const zh = {
 
   'list.missingTitle': '列表不存在',
   'list.missingHint': '它可能已在其他设备上删除。',
-  'list.backToToday': '回到今天',
+  'list.backToMyday': '回到我的一天',
   'list.deleteConfirm': '删除列表「{name}」？列表内的任务会一起隐藏。',
   'list.changeColor': '修改列表颜色',
   'list.delete': '删除列表',
@@ -197,6 +194,38 @@ const zh = {
     '开启后，截止日期是今天的任务会自动出现在我的一天；不想看到某条就改它的截止日期。选择只影响这台设备。',
   'myday.autoTodayOn': '开启',
   'myday.autoTodayOff': '关闭',
+
+  /* 设置页签 */
+  'settings.tab.general': '常规',
+  'settings.tab.smart': '智能列表',
+  'settings.tab.appearance': '外观',
+  'settings.tab.sync': '同步与数据',
+
+  /* 常规偏好 */
+  'prefs.confirmDelete': '在删除前确认',
+  'prefs.confirmDeleteHint':
+    '删除任务、子任务、列表或分组前先弹出确认框。选择只影响这台设备。',
+  'prefs.newTaskAtTop': '在顶部添加新任务',
+  'prefs.newTaskAtTopHint':
+    '开启后新任务插到列表顶部；关闭后追加到列表末尾。选择只影响这台设备。',
+  'prefs.starredToTop': '将带有星标的任务移至顶部',
+  'prefs.starredToTopHint':
+    '开启后列表视图里星标任务排在最前；拖拽排序仍可在星标组内进行。选择只影响这台设备。',
+  'prefs.completionSound': '播放完成提示音',
+  'prefs.completionSoundHint': '勾选完成任务时播放一声短提示音。选择只影响这台设备。',
+  'prefs.contextMenu': '显示右键单击菜单',
+  'prefs.contextMenuHint':
+    '关闭后，在任务 / 列表 / 分组上右键改为显示浏览器菜单；「⋯」按钮不受影响。选择只影响这台设备。',
+  'prefs.on': '开启',
+  'prefs.off': '关闭',
+
+  /* 智能列表 */
+  'settings.smartLists': '智能列表',
+  'settings.smartHint': '控制侧栏导航区显示哪些智能列表。我的一天与内置「任务」始终显示。',
+  'prefs.showSmart': '显示「{name}」',
+  'prefs.hideEmpty': '自动隐藏空的智能列表',
+  'prefs.hideEmptyHint':
+    '没有任务的智能列表会暂时从侧栏消失，出现任务后自动回来。选择只影响这台设备。',
 
   'settings.localData': '本地数据',
   'settings.persistenceGranted':
@@ -403,9 +432,6 @@ const en: Record<MessageKey, string> = {
     'Add tasks from any list, or type below to create one. My Day starts fresh every day; unfinished tasks stay in their lists.',
   'myday.dueToday': 'Due today',
 
-  'today.count': '{count} due',
-  'today.emptyTitle': 'Nothing due today',
-  'today.emptyHint': 'Give a task a due date and it will show up here.',
   'today.overdue': 'Overdue',
 
   'planned.count': '{count} to-dos',
@@ -435,7 +461,7 @@ const en: Record<MessageKey, string> = {
 
   'list.missingTitle': 'List not found',
   'list.missingHint': 'It may have been deleted on another device.',
-  'list.backToToday': 'Back to Today',
+  'list.backToMyday': 'Back to My Day',
   'list.deleteConfirm': 'Delete the list “{name}”? Its tasks will be hidden too.',
   'list.changeColor': 'Change list color',
   'list.delete': 'Delete list',
@@ -531,6 +557,40 @@ const en: Record<MessageKey, string> = {
     'When on, tasks due today appear in My Day automatically. To hide one, change its due date. This only affects this device.',
   'myday.autoTodayOn': 'On',
   'myday.autoTodayOff': 'Off',
+
+  /* 设置页签 */
+  'settings.tab.general': 'General',
+  'settings.tab.smart': 'Smart Lists',
+  'settings.tab.appearance': 'Appearance',
+  'settings.tab.sync': 'Sync & Data',
+
+  /* 常规偏好 */
+  'prefs.confirmDelete': 'Confirm before deleting',
+  'prefs.confirmDeleteHint':
+    'Show a confirmation before deleting tasks, subtasks, lists, or groups. This only affects this device.',
+  'prefs.newTaskAtTop': 'Add new tasks to top',
+  'prefs.newTaskAtTopHint':
+    'New tasks go to the top of the list; turn off to append them to the bottom. This only affects this device.',
+  'prefs.starredToTop': 'Move starred tasks to top',
+  'prefs.starredToTopHint':
+    'Starred tasks float to the top in list views; drag to reorder still works within each group. This only affects this device.',
+  'prefs.completionSound': 'Play completion sound',
+  'prefs.completionSoundHint':
+    'Play a short chime when a task is completed. This only affects this device.',
+  'prefs.contextMenu': 'Show right-click menu',
+  'prefs.contextMenuHint':
+    'When off, right-clicking a task, list, or group opens the browser menu instead; the "⋯" button is not affected. This only affects this device.',
+  'prefs.on': 'On',
+  'prefs.off': 'Off',
+
+  /* 智能列表 */
+  'settings.smartLists': 'Smart lists',
+  'settings.smartHint':
+    'Choose which smart lists appear in the sidebar. My Day and the built-in Tasks list are always shown.',
+  'prefs.showSmart': 'Show "{name}"',
+  'prefs.hideEmpty': 'Hide empty smart lists automatically',
+  'prefs.hideEmptyHint':
+    'Smart lists with no tasks temporarily disappear from the sidebar and come back when they have tasks. This only affects this device.',
   'settings.languageGroup': 'Interface language',
   'settings.langSystem': 'System',
 

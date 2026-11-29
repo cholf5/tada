@@ -1767,6 +1767,50 @@ button.sync-badge:hover {
   background: var(--surface-muted);
 }
 
+/* 设置页签：桌面端竖排在左（左列页签 + 右侧内容，加页签往下长即可），
+   复用 theme-switch 的分段按钮外观；窄屏回落为撑满整行的横排分段按钮 */
+.settings-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.settings-tabs {
+  margin-top: 6px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 128px;
+}
+
+.settings-tabs button {
+  text-align: left;
+}
+
+.settings-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .settings-body {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .settings-tabs {
+    flex-direction: row;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .settings-tabs button {
+    flex: 1;
+    text-align: center;
+  }
+}
+
 .theme-switch button {
   padding: 6px 10px;
   border: 0;

@@ -2,13 +2,16 @@ import { LIMITS } from '@tada/shared';
 import { useEffect, useRef, useState } from 'react';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { byOrderKey, tasksInList } from '../db/repo';
-import { TASKS_LIST_ID, type ListRow, type TaskRow } from '../db/schema';
+import { tasksInList } from '../db/repo';
+import { TASKS_LIST_ID, type ListRow } from '../db/schema';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
+import { usePrefs } from '../hooks/usePrefs';
 import { LIST_COLORS, listColor } from '../lib/colors';
 import { listDisplayName } from '../lib/listName';
+import { confirmDelete } from '../lib/prefs';
+import { sortStarredFirst } from '../lib/starredFirst';
 import type { AppActions } from '../state/actions';
 import type { TadaDb } from '../db/schema';
 import { EmptyState } from './EmptyState';
@@ -40,8 +43,11 @@ export function ListView({
   onDeleted: () => void;
 }) {
   const { t } = useI18n();
+  const { starredToTop } = usePrefs();
   const tasks = useLive(() => tasksInList(db, list.id, false), [db, list.id]) ?? [];
   const doneTasks = useLive(() => tasksInList(db, list.id, true), [db, list.id]) ?? [];
+  // 星标置顶是显示层排序：拖拽以渲染出的行序为准，键值跟着渲染序走
+  const visibleTasks = sortStarredFirst(tasks, starredToTop);
   // 内置「任务」列表：标题固定、不可改名 / 配色 / 删除（我的一天的新建落点）
   const isBuiltInTasks = list.id === TASKS_LIST_ID;
 
@@ -65,18 +71,18 @@ export function ListView({
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
-    const oldIndex = tasks.findIndex((task) => task.id === active.id);
-    const newIndex = tasks.findIndex((task) => task.id === over.id);
+    const oldIndex = visibleTasks.findIndex((task) => task.id === active.id);
+    const newIndex = visibleTasks.findIndex((task) => task.id === over.id);
     if (oldIndex < 0 || newIndex < 0) return;
 
-    const reordered = arrayMove(tasks, oldIndex, newIndex);
+    const reordered = arrayMove(visibleTasks, oldIndex, newIndex);
     const previousKey = newIndex > 0 ? reordered[newIndex - 1]!.orderKey : null;
     const nextKey = newIndex < reordered.length - 1 ? reordered[newIndex + 1]!.orderKey : null;
     void actions.reorderTask(String(active.id), previousKey, nextKey);
   };
 
   const handleDeleteList = () => {
-    if (!window.confirm(t('list.deleteConfirm', { name: list.name }))) return;
+    if (!confirmDelete(t('list.deleteConfirm', { name: list.name }))) return;
     void actions.deleteList(list.id).then(() => onDeleted());
   };
 
@@ -175,11 +181,11 @@ export function ListView({
           onDragEnd={handleDragEnd}
         >
           <SortableContext
-            items={tasks.map((task) => task.id)}
+            items={visibleTasks.map((task) => task.id)}
             strategy={verticalListSortingStrategy}
           >
             <ul className="task-list">
-              {tasks.map((task) => (
+              {visibleTasks.map((task) => (
                 <SortableTaskRow
                   key={task.id}
                   task={task}
@@ -222,13 +228,4 @@ export function ListView({
       ) : null}
     </section>
   );
-}
-
-export function sortTasksByDue(tasks: TaskRow[]): TaskRow[] {
-  return [...tasks].sort((a, b) => {
-    const left = a.dueAt ?? '';
-    const right = b.dueAt ?? '';
-    if (left !== right) return left < right ? -1 : 1;
-    return byOrderKey(a, b);
-  });
 }

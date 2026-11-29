@@ -51,10 +51,10 @@ describe('词表', () => {
   });
 
   it('插值替换 {name}，缺省占位符原样保留', () => {
-    expect(translate('zh', 'today.count', { count: 3 })).toBe('3 个到期');
-    expect(translate('en', 'today.count', { count: 3 })).toBe('3 due');
+    expect(translate('zh', 'planned.count', { count: 3 })).toBe('3 个待办');
+    expect(translate('en', 'planned.count', { count: 3 })).toBe('3 to-dos');
     expect(translate('en', 'search.title', { query: 'milk' })).toBe('Search “milk”');
-    expect(translate('en', 'today.count')).toBe('{count} due');
+    expect(translate('en', 'planned.count')).toBe('{count} to-dos');
   });
 });
 

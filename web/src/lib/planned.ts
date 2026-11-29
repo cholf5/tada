@@ -25,7 +25,7 @@ function endOfWeekIso(today: string): string {
   return shiftIsoDate(today, (7 - weekday) % 7);
 }
 
-/** 组内排序：先按 dueAt 升序、再按 orderKey；比较语义与 repo.byOrderKey / sortTasksByDue 一致 */
+/** 组内排序：先按 dueAt 升序、再按 orderKey；比较语义与 repo.byOrderKey 一致 */
 function byDueThenOrder(a: TaskRow, b: TaskRow): number {
   const left = a.dueAt ?? '';
   const right = b.dueAt ?? '';

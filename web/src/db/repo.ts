@@ -409,17 +409,22 @@ export async function setListGroup(
  * 任务
  * ------------------------------------------------------------------ */
 
-async function firstTaskKey(db: TadaDb, listId: string): Promise<string> {
+async function firstTaskKey(
+  db: TadaDb,
+  listId: string,
+  at: 'start' | 'end' = 'start',
+): Promise<string> {
   const rows = await db.tasks.where('listId').equals(listId).toArray();
-  // 只参考顶层任务的排序键：子任务自己有一套顺序，不应影响新任务插到列表顶部
-  return keyAtStart(minKey(rows.filter((r) => r.parentId === null).map((r) => r.orderKey)));
+  // 只参考顶层任务的排序键：子任务自己有一套顺序，不应影响新任务的插入位置
+  const keys = rows.filter((r) => r.parentId === null).map((r) => r.orderKey);
+  return at === 'start' ? keyAtStart(minKey(keys)) : keyAtEnd(maxKey(keys));
 }
 
 export async function createTask(
   deps: RepoDeps,
   listId: string,
   title: string,
-  options: { notes?: string | null; dueAt?: string | null; myDay?: boolean } = {},
+  options: { notes?: string | null; dueAt?: string | null; myDay?: boolean; at?: 'start' | 'end' } = {},
 ): Promise<string | null> {
   const trimmed = clip(title.trim(), LIMITS.taskTitle);
   if (trimmed === '') return null;
@@ -428,7 +433,7 @@ export async function createTask(
   // 内置「任务」列表可能在会话中途被远端墓碑拉删（旧版客户端当普通列表删了）：
   // 顺带补建，避免产出落在无行 listId 上的孤儿任务。行健在时只是一次主键查询。
   if (listId === TASKS_LIST_ID) await ensureTasksList(db, clock);
-  const orderKey = await firstTaskKey(db, listId);
+  const orderKey = await firstTaskKey(db, listId, options.at ?? 'start');
   const id = newId();
   const ts = timestamp(deps);
   const today = toIsoDate(new Date(ts));

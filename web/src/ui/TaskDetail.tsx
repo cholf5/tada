@@ -8,6 +8,7 @@ import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { formatCreatedAt } from '../lib/dates';
 import { listDisplayName } from '../lib/listName';
+import { confirmDelete, getContextMenuEnabled } from '../lib/prefs';
 import { copyTaskMarkdown } from '../lib/taskMarkdown';
 import type { AppActions } from '../state/actions';
 import { ContextMenu, useContextMenu } from './ContextMenu';
@@ -117,7 +118,7 @@ export function TaskDetail({
 
   const handleDelete = () => {
     if (
-      window.confirm(
+      confirmDelete(
         isSubtask ? t('detail.deleteSubtaskConfirm') : t('detail.deleteTaskConfirm'),
       )
     ) {
@@ -258,6 +259,7 @@ export function TaskDetail({
                   key={subtask.id}
                   className={`subtask-row${subtask.done === 1 ? ' is-done' : ''}`}
                   onContextMenu={(event) => {
+                    if (!getContextMenuEnabled()) return;
                     event.preventDefault();
                     setMenuSubtask(subtask);
                     subtaskMenu.openAt({ x: event.clientX, y: event.clientY });
@@ -300,7 +302,7 @@ export function TaskDetail({
                     aria-label={t('detail.deleteSubtask')}
                     onClick={() => {
                       if (
-                        window.confirm(
+                        confirmDelete(
                           t('detail.deleteSubtaskConfirmNamed', { title: subtask.title }),
                         )
                       ) {
@@ -386,7 +388,7 @@ export function TaskDetail({
             t,
             onToggleDone: () => void actions.setTaskDone(menuSubtask.id, menuSubtask.done === 0),
             onDelete: () => {
-              if (window.confirm(t('detail.deleteSubtaskConfirmNamed', { title: menuSubtask.title }))) {
+              if (confirmDelete(t('detail.deleteSubtaskConfirmNamed', { title: menuSubtask.title }))) {
                 void actions.deleteTask(menuSubtask.id);
               }
             },

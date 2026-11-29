@@ -4,6 +4,7 @@ import type { TadaDb, TaskRow } from '../db/schema';
 import { useLive } from '../hooks/useLive';
 import { useAutoToday } from '../hooks/useAutoToday';
 import { useI18n } from '../hooks/useI18n';
+import { usePrefs } from '../hooks/usePrefs';
 import { useSubtaskCounts } from '../hooks/useSubtaskCounts';
 import { useToday } from '../hooks/useToday';
 import type { PersistStatus } from '../lib/storage';
@@ -23,7 +24,6 @@ import { SettingsView } from './SettingsView';
 import { Sidebar } from './Sidebar';
 import { makeTaskHandlers } from './taskHandlers';
 import { TaskDetailHost } from './TaskDetailHost';
-import { TodayView } from './TodayView';
 import { TopBar } from './TopBar';
 
 export function Workspace({
@@ -60,14 +60,14 @@ export function Workspace({
   const subtaskCounts = useSubtaskCounts(db);
   const today = useToday();
   const autoToday = useAutoToday();
-  // 同一次全库扫描里顺带算出「我的一天 / 计划内 / 重要」计数：口径与各视图的任务总数
-  // 一致，不另开全表遍历。我的一天 = 手动计划数 + 开关开启时的今天截止数（排除已计划的）。
-  const { counts, mydayCount, plannedCount, importantCount } =
+  const prefs = usePrefs();
+  // 同一次全库扫描里顺带算出各智能列表的计数：口径与各视图的任务总数一致，
+  // 不另开全表遍历。我的一天 = 手动计划数 + 开关开启时的今天截止数（排除已计划的）；
+  // 已完成 / 全部 / 计划内 / 重要用于「自动隐藏空的智能列表」的空判定。
+  const { counts, mydayCount, plannedCount, importantCount, allCount, completedCount } =
     useLive(async () => {
       const rows = await db.tasks
-        .filter(
-          (task) => task.deleted === 0 && task.done === 0 && task.parentId === null,
-        )
+        .filter((task) => task.deleted === 0 && task.parentId === null)
         .toArray();
       const known = new Set(lists.map((list) => list.id));
       const result: Record<string, number> = {};
@@ -75,9 +75,17 @@ export function Workspace({
       let important = 0;
       let myDayPlanned = 0;
       let dueToday = 0;
+      let allOpen = 0;
+      let completed = 0;
       for (const row of rows) {
+        // 已完成行只参与 completed 计数：侧栏的每列表未完成数不含它们
+        if (row.done === 1) {
+          completed += 1;
+          continue;
+        }
         result[row.listId] = (result[row.listId] ?? 0) + 1;
         if (!known.has(row.listId)) continue;
+        allOpen += 1;
         if (row.dueAt !== null) planned += 1;
         if (row.starred === 1) important += 1;
         if (row.myDayAt === today) myDayPlanned += 1;
@@ -88,17 +96,52 @@ export function Workspace({
         plannedCount: planned,
         importantCount: important,
         mydayCount: myDayPlanned + (autoToday ? dueToday : 0),
+        allCount: allOpen,
+        completedCount: completed,
       };
     }, [db, lists, today, autoToday]) ?? {
       counts: {} as Record<string, number>,
       plannedCount: 0,
       importantCount: 0,
       mydayCount: 0,
+      allCount: 0,
+      completedCount: 0,
     };
 
   const [view, setView] = useState<View>(
-    initialPairCode ? { kind: 'settings' } : { kind: 'today' },
+    initialPairCode ? { kind: 'settings' } : { kind: 'myday' },
   );
+
+  // 四个可开关智能列表的可见性：显示开关 + 自动隐藏空的（当前正在看的那个豁免，
+  // 免得刚看完最后一个任务就被踢到别的视图）；我的一天与内置「任务」始终显示。
+  const smartVisible = useMemo(
+    () => ({
+      planned:
+        prefs.smartPlanned &&
+        (!prefs.hideEmptySmartLists || plannedCount > 0 || view.kind === 'planned'),
+      important:
+        prefs.smartImportant &&
+        (!prefs.hideEmptySmartLists || importantCount > 0 || view.kind === 'important'),
+      all:
+        prefs.smartAll && (!prefs.hideEmptySmartLists || allCount > 0 || view.kind === 'all'),
+      completed:
+        prefs.smartCompleted &&
+        (!prefs.hideEmptySmartLists || completedCount > 0 || view.kind === 'completed'),
+    }),
+    [prefs, view.kind, plannedCount, importantCount, allCount, completedCount],
+  );
+
+  // 显示开关关掉当前所在的智能列表时（自动隐藏有当前视图豁免，不会走到这里），
+  // 跳回固定入口「我的一天」，避免侧栏没有高亮项
+  useEffect(() => {
+    const hidden =
+      (view.kind === 'planned' && !smartVisible.planned) ||
+      (view.kind === 'important' && !smartVisible.important) ||
+      (view.kind === 'all' && !smartVisible.all) ||
+      (view.kind === 'completed' && !smartVisible.completed);
+    if (hidden) setView({ kind: 'myday' });
+  }, [view.kind, smartVisible]);
+
   const [search, setSearch] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -284,8 +327,8 @@ export function Workspace({
             title={t('list.missingTitle')}
             hint={t('list.missingHint')}
             action={
-              <button type="button" className="btn" onClick={() => navigate({ kind: 'today' })}>
-                {t('list.backToToday')}
+              <button type="button" className="btn" onClick={() => navigate({ kind: 'myday' })}>
+                {t('list.backToMyday')}
               </button>
             }
           />
@@ -301,7 +344,7 @@ export function Workspace({
           handlers={handlers}
           subtaskCounts={subtaskCounts}
           selectedTaskId={selectedTaskId}
-          onDeleted={() => navigate({ kind: 'today' })}
+          onDeleted={() => navigate({ kind: 'myday' })}
         />
       );
     }
@@ -342,20 +385,8 @@ export function Workspace({
       );
     }
 
-    if (view.kind === 'completed') {
-      return (
-        <CompletedView
-          db={db}
-          lists={lists}
-          handlers={handlers}
-          subtaskCounts={subtaskCounts}
-          selectedTaskId={selectedTaskId}
-        />
-      );
-    }
-
     return (
-      <TodayView
+      <CompletedView
         db={db}
         lists={lists}
         handlers={handlers}
@@ -375,6 +406,7 @@ export function Workspace({
           mydayCount={mydayCount}
           plannedCount={plannedCount}
           importantCount={importantCount}
+          smartVisible={smartVisible}
           view={view}
           open={drawerOpen}
           onNavigate={navigate}

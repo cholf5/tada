@@ -12,6 +12,7 @@ import { useI18n } from '../hooks/useI18n';
 import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { formatDue, isOverdue } from '../lib/dates';
+import { getContextMenuEnabled } from '../lib/prefs';
 import { ContextMenu, useContextMenu, type MenuNode } from './ContextMenu';
 import { Icon } from './icons';
 import { buildTaskMenuItems } from './menuItems';
@@ -153,6 +154,7 @@ export function TaskRow({
       style={style}
       // 右键菜单：整个行都可右键（拖拽手柄、标题、meta 区都算）
       onContextMenu={(event) => {
+        if (!getContextMenuEnabled()) return;
         event.preventDefault();
         menu.openAt({ x: event.clientX, y: event.clientY });
       }}

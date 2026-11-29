@@ -2,7 +2,9 @@ import type { TadaDb, TaskRow } from '../db/schema';
 import type { SubtaskSummary } from '../hooks/useSubtaskCounts';
 import type { AppActions } from '../state/actions';
 import { t } from '../lib/i18n';
+import { confirmDelete } from '../lib/prefs';
 import { copyTaskMarkdown } from '../lib/taskMarkdown';
+import { playCompletionSound } from '../lib/sounds';
 import { subtasksOf } from '../db/repo';
 
 export interface TaskHandlers {
@@ -58,6 +60,8 @@ export function makeTaskHandlers(
   return {
     onToggle: (task) => {
       if (!confirmPendingSubtasks(task, getSubtaskSummary?.(task.id))) return;
+      // 提示音在写库前响（勾选本身就是反馈）；转未完成不响
+      if (task.done === 0) playCompletionSound();
       void actions.setTaskDone(task.id, task.done === 0);
     },
     onOpen,
@@ -70,7 +74,7 @@ export function makeTaskHandlers(
       void actions.moveTask(task.id, listId);
     },
     onDelete: (task) => {
-      if (window.confirm(t('task.deleteConfirm', { title: task.title }))) {
+      if (confirmDelete(t('task.deleteConfirm', { title: task.title }))) {
         void actions.deleteTask(task.id);
       }
     },
