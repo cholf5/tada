@@ -11,11 +11,14 @@ export function CompletedView({
   lists,
   handlers,
   subtaskCounts,
+  selectedTaskId,
 }: {
   db: TadaDb;
   lists: ListRow[];
   handlers: TaskHandlers;
   subtaskCounts?: SubtaskCounts;
+  /** 详情面板正开着的任务 id：透传到行上高亮选中态 */
+  selectedTaskId?: string | null;
 }) {
   const { t } = useI18n();
   const tasks =
@@ -52,6 +55,7 @@ export function CompletedView({
               showList
               listName={names.get(task.listId) ?? t('common.unknownList')}
               subtaskCounts={subtaskCounts}
+              selected={task.id === selectedTaskId}
               onToggle={handlers.onToggle}
               onOpen={handlers.onOpen}
               onRename={handlers.onRename}

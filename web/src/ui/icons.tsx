@@ -17,7 +17,8 @@ export type IconName =
   | 'close'
   | 'chevron'
   | 'flag'
-  | 'star';
+  | 'star'
+  | 'back';
 
 const ICONS: Record<IconName, ReactNode> = {
   menu: (
@@ -123,6 +124,13 @@ const ICONS: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="m9 6 6 6-6 6" />,
+  // 全屏详情左上角的返回式按钮（朝左箭头）
+  back: (
+    <>
+      <path d="M19 12H5" />
+      <path d="m11 18-6-6 6-6" />
+    </>
+  ),
   flag: (
     <>
       <path d="M6 21V4" />

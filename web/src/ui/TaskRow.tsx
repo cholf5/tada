@@ -33,6 +33,8 @@ export interface TaskRowProps {
   /** 是否参与拖拽排序（只有未完成列表在主视图里可以拖） */
   draggable?: boolean;
   dragging?: boolean;
+  /** 详情面板正开着本行：高亮选中态 */
+  selected?: boolean;
   /** dnd-kit 的 listeners / attributes，挂在拖拽手柄上 */
   dragHandleProps?: TaskDragHandleProps;
   /** 桌面端也可以直接按住行主体拖拽（沿用旧版整行拖拽的手感） */
@@ -58,6 +60,7 @@ export function TaskRow({
   subtaskCounts,
   draggable = false,
   dragging = false,
+  selected = false,
   dragHandleProps,
   onRowPointerDown,
   rowRef,
@@ -128,7 +131,11 @@ export function TaskRow({
     <li
       ref={setRootRef}
       style={style}
-      className={`task-row${task.done === 1 ? ' is-done' : ''}${dragging ? ' is-dragging' : ''}`}
+      // data-task-id：关闭详情后把焦点还给来源行（TaskDetailHost 用）
+      data-task-id={task.id}
+      className={`task-row${task.done === 1 ? ' is-done' : ''}${dragging ? ' is-dragging' : ''}${
+        selected ? ' is-selected' : ''
+      }`}
     >
       {draggable ? (
         <button

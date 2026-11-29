@@ -1,5 +1,5 @@
 import { LIMITS } from '@tada/shared';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { liveLists, type RepoDeps } from '../db/repo';
 import type { TadaDb, TaskRow } from '../db/schema';
 import { useLive } from '../hooks/useLive';
@@ -19,7 +19,7 @@ import { SearchResults } from './SearchResults';
 import { SettingsView } from './SettingsView';
 import { Sidebar } from './Sidebar';
 import { makeTaskHandlers } from './taskHandlers';
-import { TaskDetail } from './TaskDetail';
+import { TaskDetailHost } from './TaskDetailHost';
 import { TodayView } from './TodayView';
 import { TopBar } from './TopBar';
 
@@ -82,6 +82,8 @@ export function Workspace({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  // 关闭详情只清选中态；还焦点与 history 清理由 TaskDetailHost 做
+  const closeTaskDetail = useCallback(() => setSelectedTaskId(null), []);
 
   const query = search.trim();
 
@@ -183,6 +185,7 @@ export function Workspace({
           parents={searchData.parents}
           handlers={handlers}
           subtaskCounts={subtaskCounts}
+          selectedTaskId={selectedTaskId}
         />
       );
     }
@@ -237,6 +240,7 @@ export function Workspace({
           actions={actions}
           handlers={handlers}
           subtaskCounts={subtaskCounts}
+          selectedTaskId={selectedTaskId}
           onDeleted={() => navigate({ kind: 'today' })}
         />
       );
@@ -249,6 +253,7 @@ export function Workspace({
           lists={lists}
           handlers={handlers}
           subtaskCounts={subtaskCounts}
+          selectedTaskId={selectedTaskId}
         />
       );
     }
@@ -260,6 +265,7 @@ export function Workspace({
           lists={lists}
           handlers={handlers}
           subtaskCounts={subtaskCounts}
+          selectedTaskId={selectedTaskId}
         />
       );
     }
@@ -271,6 +277,7 @@ export function Workspace({
           lists={lists}
           handlers={handlers}
           subtaskCounts={subtaskCounts}
+          selectedTaskId={selectedTaskId}
         />
       );
     }
@@ -282,6 +289,7 @@ export function Workspace({
           lists={lists}
           handlers={handlers}
           subtaskCounts={subtaskCounts}
+          selectedTaskId={selectedTaskId}
         />
       );
     }
@@ -292,6 +300,7 @@ export function Workspace({
         lists={lists}
         handlers={handlers}
         subtaskCounts={subtaskCounts}
+        selectedTaskId={selectedTaskId}
       />
     );
   };
@@ -335,16 +344,16 @@ export function Workspace({
         <main className="content">{renderView()}</main>
       </div>
 
+      {/* 任务详情容器：≥850px 右栏面板（不阻塞列表），窄屏全屏页；无选中时不渲染 */}
       {selectedTask && selectedTask.deleted === 0 ? (
-        <TaskDetail
-          key={selectedTask.id}
+        <TaskDetailHost
           db={db}
           task={selectedTask}
           lists={lists}
           actions={actions}
           subtaskCounts={subtaskCounts}
           onOpenTask={(id) => setSelectedTaskId(id)}
-          onClose={() => setSelectedTaskId(null)}
+          onClosed={closeTaskDetail}
         />
       ) : null}
     </div>

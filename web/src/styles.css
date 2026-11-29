@@ -613,6 +613,11 @@ button.sync-badge:hover {
   background: var(--surface-muted);
 }
 
+/* 详情面板正开着的行：选中高亮（150ms 过渡继承自 .task-row 的 background-color） */
+.task-row.is-selected {
+  background: var(--active-bg);
+}
+
 .task-row.is-dragging {
   opacity: 0.45;
 }
@@ -851,13 +856,6 @@ button.sync-badge:hover {
   fill: currentColor;
 }
 
-/* 详情头部：标题靠左，星标与关闭按钮成组靠右 */
-.modal-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .task-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -1020,45 +1018,82 @@ button.sync-badge:hover {
 }
 
 /* ------------------------------------------------------------------ *
- * 任务详情
+ * 任务详情容器：桌面右栏面板 / 移动端全屏，内容共用 TaskDetail
  * ------------------------------------------------------------------ */
 
-.modal-backdrop {
+/* 桌面右栏面板：Inspector 式，无遮罩、不阻塞列表；无选中时不渲染，列表全宽。
+   sticky 与侧栏同套路：占满视口高，内容区自己滚动 */
+.detail-pane {
+  position: sticky;
+  top: 0;
+  flex: 0 0 360px;
+  width: 360px;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  animation: fade-in 150ms ease;
+}
+
+/* 移动端全屏详情：覆盖整个视口（列表保持挂载在下面，滚动位置与拖拽状态自然
+   保留）；body 滚动由 JS 锁住，这里的内容区自己滚 */
+.detail-fullscreen {
   position: fixed;
   inset: 0;
   z-index: 50;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(15, 23, 42, 0.45);
+  flex-direction: column;
+  background: var(--bg);
   animation: fade-in 150ms ease;
 }
 
-.modal {
+/* 全屏详情顶部的关闭条：左上返回式按钮 */
+.detail-fullscreen-bar {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 8px 10px 0;
+}
+
+.detail-fullscreen .detail-back {
+  margin-left: -6px;
+}
+
+/* 两容器共用的内容排版（沿用原 modal 的纵向布局思路） */
+.detail-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: min(560px, 100%);
-  max-height: 90dvh;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  padding: 16px 18px 18px;
   overflow-y: auto;
-  animation: rise-in 150ms ease;
+  /* iOS Safari 上 body overflow hidden 挡不住滚动链：滚到尽头会把底下列表滚走 */
+  overscroll-behavior: contain;
 }
 
-.modal-header {
+.detail-fullscreen .detail-body {
+  padding: 4px 16px calc(18px + env(safe-area-inset-bottom));
+}
+
+.detail-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.modal-title {
+.detail-heading {
   color: var(--text-secondary);
   font-size: 13px;
+}
+
+/* 详情头部：标题靠左，星标与关闭按钮成组靠右 */
+.detail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .detail-title {
@@ -1260,7 +1295,7 @@ button.sync-badge:hover {
   border-color: var(--accent);
 }
 
-.modal-footer {
+.detail-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -1800,12 +1835,6 @@ button.sync-badge:hover {
     opacity: 0.8;
     padding-top: 4px;
   }
-
-  .modal {
-    align-self: flex-end;
-    max-height: 88dvh;
-    border-radius: 16px 16px 0 0;
-  }
 }
 
 /* 没有 hover 的设备（手机 / 平板）手柄常显，否则触摸用户看不到拖拽入口 */
@@ -1825,17 +1854,6 @@ button.sync-badge:hover {
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 

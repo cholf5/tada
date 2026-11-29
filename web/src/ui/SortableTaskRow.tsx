@@ -12,11 +12,14 @@ export function SortableTaskRow({
   lists,
   handlers,
   subtaskCounts,
+  selected,
 }: {
   task: Row;
   lists: ListRow[];
   handlers: TaskHandlers;
   subtaskCounts?: SubtaskCounts;
+  /** 详情面板正开着本行：高亮选中态 */
+  selected?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -33,6 +36,7 @@ export function SortableTaskRow({
       task={task}
       lists={lists}
       subtaskCounts={subtaskCounts}
+      selected={selected}
       rowRef={setNodeRef}
       style={style}
       draggable

@@ -70,6 +70,11 @@
   padding: 8px 14px;
 }
 
+/* 选中高亮要压过上面的卡片底色（这里的选择器特异性更高，styles.css 的基础规则不够） */
+:root[data-style='fluent'] .task-row.is-selected {
+  background: var(--active-bg);
+}
+
 :root[data-style='fluent'] .task-list {
   gap: 6px;
 }
@@ -113,11 +118,7 @@
   padding: 11px 10px;
 }
 
-/* 弹层与设置卡片收紧圆角 */
-:root[data-style='fluent'] .modal {
-  border-radius: 8px;
-}
-
+/* 设置卡片收紧圆角 */
 :root[data-style='fluent'] .settings-card {
   border-radius: 6px;
 }

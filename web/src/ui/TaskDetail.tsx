@@ -11,6 +11,11 @@ import { confirmPendingSubtasks } from './taskHandlers';
 import { Icon } from './icons';
 import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
 
+/**
+ * 任务详情内容组件：只渲染 header / body / footer，不自带容器。
+ * 容器（桌面右栏面板 / 移动端全屏）由 TaskDetailHost 按视口形态决定，
+ * role 与 aria-label 挂在容器上，这里不再重复。
+ */
 export function TaskDetail({
   db,
   task,
@@ -28,6 +33,7 @@ export function TaskDetail({
   subtaskCounts?: SubtaskCounts;
   /** 在父任务 / 子任务之间切换详情 */
   onOpenTask: (id: string) => void;
+  /** Esc 与关闭按钮都走这里；容器层负责还焦点与清理 history */
   onClose: () => void;
 }) {
   const { t, lang } = useI18n();
@@ -64,7 +70,7 @@ export function TaskDetail({
     titleRef.current?.select();
   }, []);
 
-  // 弹窗打开期间远端更新了标题：用户没编辑标题时同步成新值
+  // 详情打开期间远端更新了标题：用户没编辑标题时同步成新值
   useEffect(() => {
     const input = titleRef.current;
     if (input && !titleDirty.current && input.value !== task.title) {
@@ -133,230 +139,222 @@ export function TaskDetail({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('detail.dialogLabel')}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="modal-header">
-          <span className="modal-title">
-            {isSubtask ? t('detail.subtaskTitle') : t('detail.title')}
-          </span>
-          {/* 星标只给顶层任务：子任务跟随父任务，详情里不放切换入口 */}
-          <div className="modal-header-actions">
-            {!isSubtask ? (
-              <button
-                type="button"
-                className={`icon-btn star-btn${task.starred === 1 ? ' is-starred' : ''}`}
-                aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
-                aria-pressed={task.starred === 1}
-                onClick={() => void actions.setTaskStarred(task.id, task.starred !== 1)}
-              >
-                <Icon name="star" size={18} />
-              </button>
-            ) : null}
+    <div className="detail-body">
+      <header className="detail-header">
+        <span className="detail-heading">
+          {isSubtask ? t('detail.subtaskTitle') : t('detail.title')}
+        </span>
+        {/* 星标只给顶层任务：子任务跟随父任务，详情里不放切换入口 */}
+        <div className="detail-header-actions">
+          {!isSubtask ? (
             <button
               type="button"
-              className="icon-btn"
-              aria-label={t('common.close')}
-              onClick={onClose}
+              className={`icon-btn star-btn${task.starred === 1 ? ' is-starred' : ''}`}
+              aria-label={task.starred === 1 ? t('task.unstar') : t('task.star')}
+              aria-pressed={task.starred === 1}
+              onClick={() => void actions.setTaskStarred(task.id, task.starred !== 1)}
             >
-              <Icon name="close" size={18} />
+              <Icon name="star" size={18} />
             </button>
-          </div>
-        </header>
-
-        {isSubtask ? (
-          <div className="detail-parent">
-            <span>{t('detail.parent')}</span>
-            {parent && parent.deleted === 0 ? (
-              // 同任务行：button 里不能嵌 <a>，改用 span + role="button"
-              <span
-                role="button"
-                tabIndex={0}
-                className="link-btn"
-                onClick={() => onOpenTask(parent.id)}
-                onKeyDown={(event) =>
-                  handleTitleButtonKeyDown(event, () => onOpenTask(parent.id))
-                }
-              >
-                <TaskTitleText title={parent.title} />
-              </span>
-            ) : (
-              <span className="detail-parent-missing">{t('detail.parentDeleted')}</span>
-            )}
-          </div>
-        ) : null}
-
-        <input
-          ref={titleRef}
-          className="detail-title"
-          defaultValue={task.title}
-          maxLength={LIMITS.taskTitle}
-          aria-label={t('task.titleLabel')}
-          onChange={() => {
-            titleDirty.current = true;
-          }}
-          onBlur={(event) => saveTitle(event.currentTarget)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              event.currentTarget.blur();
-            }
-          }}
-        />
-
-        <textarea
-          ref={notesRef}
-          className="detail-notes"
-          defaultValue={task.notes ?? ''}
-          placeholder={t('detail.notesPlaceholder')}
-          maxLength={LIMITS.taskNotes}
-          aria-label={t('detail.notes')}
-          rows={4}
-          onChange={() => {
-            notesDirty.current = true;
-          }}
-          onBlur={(event) => saveNotes(event.currentTarget)}
-        />
-
-        {isSubtask ? null : (
-          <section className="detail-subtasks">
-            <div className="subtasks-header">
-              <span>{t('detail.subtasks')}</span>
-              {subtasks.length > 0 ? (
-                <span className="badge-count">
-                  {doneCount}/{subtasks.length}
-                </span>
-              ) : null}
-            </div>
-
-            {subtasks.length > 0 ? (
-              <ul className="subtask-list">
-                {subtasks.map((subtask) => (
-                  <li
-                    key={subtask.id}
-                    className={`subtask-row${subtask.done === 1 ? ' is-done' : ''}`}
-                  >
-                    <label className="checkbox">
-                      <input
-                        type="checkbox"
-                        checked={subtask.done === 1}
-                        onChange={() => {
-                          void actions.setTaskDone(subtask.id, subtask.done === 0);
-                        }}
-                        aria-label={
-                          subtask.done === 1
-                            ? t('detail.markSubtaskUndone')
-                            : t('detail.markSubtaskDone')
-                        }
-                      />
-                      <span className="checkmark" aria-hidden="true">
-                        <Icon name="check" size={12} />
-                      </span>
-                    </label>
-
-                    {/* 同任务行：button 里不能嵌 <a>，改用 span + role="button" */}
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className="subtask-title"
-                      onClick={() => onOpenTask(subtask.id)}
-                      onKeyDown={(event) =>
-                        handleTitleButtonKeyDown(event, () => onOpenTask(subtask.id))
-                      }
-                    >
-                      <TaskTitleText title={subtask.title} />
-                    </span>
-
-                    <button
-                      type="button"
-                      className="icon-btn tiny subtask-remove"
-                      aria-label={t('detail.deleteSubtask')}
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            t('detail.deleteSubtaskConfirmNamed', { title: subtask.title }),
-                          )
-                        ) {
-                          void actions.deleteTask(subtask.id);
-                        }
-                      }}
-                    >
-                      <Icon name="close" size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            <form className="subtask-add" onSubmit={addSubtask}>
-              <input
-                ref={subtaskInputRef}
-                value={subtaskTitle}
-                maxLength={LIMITS.taskTitle}
-                onChange={(event) => setSubtaskTitle(event.target.value)}
-                placeholder={t('detail.addSubtaskPlaceholder')}
-                aria-label={t('detail.addSubtask')}
-                autoComplete="off"
-              />
-              <button type="submit" className="btn">
-                {t('common.add')}
-              </button>
-            </form>
-          </section>
-        )}
-
-        {isSubtask ? null : (
-          <div className="detail-grid">
-            <label className="detail-field">
-              <span>{t('detail.dueDate')}</span>
-              <input
-                type="date"
-                value={task.dueAt ?? ''}
-                onChange={(event) => {
-                  void actions.updateTask(task.id, { dueAt: event.target.value || null });
-                }}
-              />
-            </label>
-
-            <label className="detail-field">
-              <span>{t('detail.list')}</span>
-              <select
-                value={task.listId}
-                onChange={(event) => {
-                  void actions.moveTask(task.id, event.target.value);
-                }}
-              >
-                {lists.map((list) => (
-                  <option key={list.id} value={list.id}>
-                    {list.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
-
-        <footer className="modal-footer">
-          {createdAtText ? (
-            <span className="footer-created">{t('detail.createdAt', { date: createdAtText })}</span>
           ) : null}
-          <button type="button" className="btn danger" onClick={handleDelete}>
-            {t('common.delete')}
-          </button>
           <button
             type="button"
-            className="btn"
-            onClick={handleToggleDone}
+            className="icon-btn"
+            aria-label={t('common.close')}
+            onClick={onClose}
           >
-            {task.done === 1 ? t('task.markUndone') : t('task.markDone')}
+            <Icon name="close" size={18} />
           </button>
-        </footer>
-      </div>
+        </div>
+      </header>
+
+      {isSubtask ? (
+        <div className="detail-parent">
+          <span>{t('detail.parent')}</span>
+          {parent && parent.deleted === 0 ? (
+            // 同任务行：button 里不能嵌 <a>，改用 span + role="button"
+            <span
+              role="button"
+              tabIndex={0}
+              className="link-btn"
+              onClick={() => onOpenTask(parent.id)}
+              onKeyDown={(event) =>
+                handleTitleButtonKeyDown(event, () => onOpenTask(parent.id))
+              }
+            >
+              <TaskTitleText title={parent.title} />
+            </span>
+          ) : (
+            <span className="detail-parent-missing">{t('detail.parentDeleted')}</span>
+          )}
+        </div>
+      ) : null}
+
+      <input
+        ref={titleRef}
+        className="detail-title"
+        defaultValue={task.title}
+        maxLength={LIMITS.taskTitle}
+        aria-label={t('task.titleLabel')}
+        onChange={() => {
+          titleDirty.current = true;
+        }}
+        onBlur={(event) => saveTitle(event.currentTarget)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+
+      <textarea
+        ref={notesRef}
+        className="detail-notes"
+        defaultValue={task.notes ?? ''}
+        placeholder={t('detail.notesPlaceholder')}
+        maxLength={LIMITS.taskNotes}
+        aria-label={t('detail.notes')}
+        rows={4}
+        onChange={() => {
+          notesDirty.current = true;
+        }}
+        onBlur={(event) => saveNotes(event.currentTarget)}
+      />
+
+      {isSubtask ? null : (
+        <section className="detail-subtasks">
+          <div className="subtasks-header">
+            <span>{t('detail.subtasks')}</span>
+            {subtasks.length > 0 ? (
+              <span className="badge-count">
+                {doneCount}/{subtasks.length}
+              </span>
+            ) : null}
+          </div>
+
+          {subtasks.length > 0 ? (
+            <ul className="subtask-list">
+              {subtasks.map((subtask) => (
+                <li
+                  key={subtask.id}
+                  className={`subtask-row${subtask.done === 1 ? ' is-done' : ''}`}
+                >
+                  <label className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={subtask.done === 1}
+                      onChange={() => {
+                        void actions.setTaskDone(subtask.id, subtask.done === 0);
+                      }}
+                      aria-label={
+                        subtask.done === 1
+                          ? t('detail.markSubtaskUndone')
+                          : t('detail.markSubtaskDone')
+                      }
+                    />
+                    <span className="checkmark" aria-hidden="true">
+                      <Icon name="check" size={12} />
+                    </span>
+                  </label>
+
+                  {/* 同任务行：button 里不能嵌 <a>，改用 span + role="button" */}
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    className="subtask-title"
+                    onClick={() => onOpenTask(subtask.id)}
+                    onKeyDown={(event) =>
+                      handleTitleButtonKeyDown(event, () => onOpenTask(subtask.id))
+                    }
+                  >
+                    <TaskTitleText title={subtask.title} />
+                  </span>
+
+                  <button
+                    type="button"
+                    className="icon-btn tiny subtask-remove"
+                    aria-label={t('detail.deleteSubtask')}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          t('detail.deleteSubtaskConfirmNamed', { title: subtask.title }),
+                        )
+                      ) {
+                        void actions.deleteTask(subtask.id);
+                      }
+                    }}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          <form className="subtask-add" onSubmit={addSubtask}>
+            <input
+              ref={subtaskInputRef}
+              value={subtaskTitle}
+              maxLength={LIMITS.taskTitle}
+              onChange={(event) => setSubtaskTitle(event.target.value)}
+              placeholder={t('detail.addSubtaskPlaceholder')}
+              aria-label={t('detail.addSubtask')}
+              autoComplete="off"
+            />
+            <button type="submit" className="btn">
+              {t('common.add')}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {isSubtask ? null : (
+        <div className="detail-grid">
+          <label className="detail-field">
+            <span>{t('detail.dueDate')}</span>
+            <input
+              type="date"
+              value={task.dueAt ?? ''}
+              onChange={(event) => {
+                void actions.updateTask(task.id, { dueAt: event.target.value || null });
+              }}
+            />
+          </label>
+
+          <label className="detail-field">
+            <span>{t('detail.list')}</span>
+            <select
+              value={task.listId}
+              onChange={(event) => {
+                void actions.moveTask(task.id, event.target.value);
+              }}
+            >
+              {lists.map((list) => (
+                <option key={list.id} value={list.id}>
+                  {list.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+
+      <footer className="detail-footer">
+        {createdAtText ? (
+          <span className="footer-created">{t('detail.createdAt', { date: createdAtText })}</span>
+        ) : null}
+        <button type="button" className="btn danger" onClick={handleDelete}>
+          {t('common.delete')}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={handleToggleDone}
+        >
+          {task.done === 1 ? t('task.markUndone') : t('task.markDone')}
+        </button>
+      </footer>
     </div>
   );
 }

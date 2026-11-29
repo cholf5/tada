@@ -25,6 +25,7 @@ export function ListView({
   actions,
   handlers,
   subtaskCounts,
+  selectedTaskId,
   onDeleted,
 }: {
   db: TadaDb;
@@ -33,6 +34,8 @@ export function ListView({
   actions: AppActions;
   handlers: TaskHandlers;
   subtaskCounts?: SubtaskCounts;
+  /** 详情面板正开着的任务 id：透传到行上高亮选中态 */
+  selectedTaskId?: string | null;
   onDeleted: () => void;
 }) {
   const { t } = useI18n();
@@ -173,6 +176,7 @@ export function ListView({
                   lists={lists}
                   handlers={handlers}
                   subtaskCounts={subtaskCounts}
+                  selected={task.id === selectedTaskId}
                 />
               ))}
             </ul>
@@ -193,6 +197,7 @@ export function ListView({
                 task={task}
                 lists={lists}
                 subtaskCounts={subtaskCounts}
+                selected={task.id === selectedTaskId}
                 onToggle={handlers.onToggle}
                 onOpen={handlers.onOpen}
                 onRename={handlers.onRename}

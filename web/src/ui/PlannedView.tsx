@@ -23,11 +23,14 @@ export function PlannedView({
   lists,
   handlers,
   subtaskCounts,
+  selectedTaskId,
 }: {
   db: TadaDb;
   lists: ListRow[];
   handlers: TaskHandlers;
   subtaskCounts?: SubtaskCounts;
+  /** 详情面板正开着的任务 id：透传到行上高亮选中态 */
+  selectedTaskId?: string | null;
 }) {
   const { t } = useI18n();
   const today = useToday();
@@ -72,6 +75,7 @@ export function PlannedView({
               names={names}
               handlers={handlers}
               subtaskCounts={subtaskCounts}
+              selectedTaskId={selectedTaskId}
             />
           ))}
         </div>
@@ -87,6 +91,7 @@ function TaskGroup({
   names,
   handlers,
   subtaskCounts,
+  selectedTaskId,
   tone,
 }: {
   title: string;
@@ -95,6 +100,7 @@ function TaskGroup({
   names: Map<string, string>;
   handlers: TaskHandlers;
   subtaskCounts?: SubtaskCounts;
+  selectedTaskId?: string | null;
   tone?: 'overdue';
 }) {
   const { t } = useI18n();
@@ -113,6 +119,7 @@ function TaskGroup({
             showList
             listName={names.get(task.listId) ?? t('common.unknownList')}
             subtaskCounts={subtaskCounts}
+            selected={task.id === selectedTaskId}
             onToggle={handlers.onToggle}
             onOpen={handlers.onOpen}
             onRename={handlers.onRename}
