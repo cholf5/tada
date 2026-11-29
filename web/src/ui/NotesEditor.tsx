@@ -1,6 +1,7 @@
 import { LIMITS } from '@tada/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useI18n } from '../hooks/useI18n';
+import { markdownIndent, markdownListEnter, type TextareaEdit } from '../lib/markdownInput';
 import { MarkdownView } from './MarkdownView';
 
 /**
@@ -10,6 +11,12 @@ import { MarkdownView } from './MarkdownView';
  * 点预览时焦点离开 textarea 自然触发 onBlur 保存。
  * 保存时机维持原状（仅 onBlur），全空白存 null，无变化不落库。
  */
+
+/** 程序化改值不触发 onChange，写回后要同步 dirty 标记，见 handleKeyDown */
+function applyTextareaEdit(textarea: HTMLTextAreaElement, edit: TextareaEdit) {
+  textarea.value = edit.value;
+  textarea.setSelectionRange(edit.selectionStart, edit.selectionEnd);
+}
 export function NotesEditor({
   notes,
   onSave,
@@ -49,6 +56,33 @@ export function NotesEditor({
     setMode(next);
   };
 
+  // 写入态输入优化：回车续写列表（无序补 -、有序自增）、Tab/Shift+Tab 缩进
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // 中文输入法组合中的 Enter / Tab 是确认候选与选词，交给 IME
+    if (event.nativeEvent.isComposing) return;
+    const textarea = event.currentTarget;
+    if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      const edit = markdownListEnter(textarea.value, textarea.selectionStart, textarea.selectionEnd);
+      if (edit) {
+        event.preventDefault();
+        applyTextareaEdit(textarea, edit);
+        notesDirty.current = true;
+      }
+      return;
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const edit = markdownIndent(
+        textarea.value,
+        textarea.selectionStart,
+        textarea.selectionEnd,
+        event.shiftKey,
+      );
+      applyTextareaEdit(textarea, edit);
+      notesDirty.current = true;
+    }
+  };
+
   return (
     <div className="detail-notes-wrap">
       <div className="detail-notes-bar">
@@ -82,6 +116,7 @@ export function NotesEditor({
         onChange={() => {
           notesDirty.current = true;
         }}
+        onKeyDown={handleKeyDown}
         onBlur={(event) => saveNotes(event.currentTarget)}
       />
       <div className="md-preview" hidden={mode !== 'preview'}>
