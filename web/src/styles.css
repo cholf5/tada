@@ -722,6 +722,23 @@ button.sync-badge:hover {
   text-decoration: line-through;
 }
 
+/* 标题内的 http(s) 链接：主题色 + 下划线，弱化处理不喧宾夺主 */
+.task-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.task-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* 已完成的任务里链接跟着标题一起淡出 */
+.task-row.is-done .task-link,
+.subtask-row.is-done .task-link {
+  color: inherit;
+}
+
 /* 行内重命名输入框：视觉上几乎与标题一致，只多一圈聚焦边框 */
 .task-title-input {
   width: 100%;

@@ -14,6 +14,7 @@ import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { listColor } from '../lib/colors';
 import { formatDue, isOverdue } from '../lib/dates';
 import { Icon } from './icons';
+import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
 
 export interface TaskDragHandleProps {
   attributes: DraggableAttributes;
@@ -185,9 +186,17 @@ export function TaskRow({
             }}
           />
         ) : (
-          <button type="button" className="task-title" onClick={() => onOpen(task)}>
-            {task.title}
-          </button>
+          // 标题容器不能用 button：HTML 内容模型禁止 button 里再嵌 <a>（交互元素不能嵌套）。
+          // 改用 span + role="button" 保住点击与键盘可达性，样式由 .task-title 补齐。
+          <span
+            role="button"
+            tabIndex={0}
+            className="task-title"
+            onClick={() => onOpen(task)}
+            onKeyDown={(event) => handleTitleButtonKeyDown(event, () => onOpen(task))}
+          >
+            <TaskTitleText title={task.title} />
+          </span>
         )}
         <div className="task-meta">
           {parentName ? (

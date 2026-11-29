@@ -8,6 +8,7 @@ import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import type { AppActions } from '../state/actions';
 import { confirmPendingSubtasks } from './taskHandlers';
 import { Icon } from './icons';
+import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
 
 export function TaskDetail({
   db,
@@ -168,13 +169,18 @@ export function TaskDetail({
           <div className="detail-parent">
             <span>{t('detail.parent')}</span>
             {parent && parent.deleted === 0 ? (
-              <button
-                type="button"
+              // 同任务行：button 里不能嵌 <a>，改用 span + role="button"
+              <span
+                role="button"
+                tabIndex={0}
                 className="link-btn"
                 onClick={() => onOpenTask(parent.id)}
+                onKeyDown={(event) =>
+                  handleTitleButtonKeyDown(event, () => onOpenTask(parent.id))
+                }
               >
-                {parent.title}
-              </button>
+                <TaskTitleText title={parent.title} />
+              </span>
             ) : (
               <span className="detail-parent-missing">{t('detail.parentDeleted')}</span>
             )}
@@ -249,13 +255,18 @@ export function TaskDetail({
                       </span>
                     </label>
 
-                    <button
-                      type="button"
+                    {/* 同任务行：button 里不能嵌 <a>，改用 span + role="button" */}
+                    <span
+                      role="button"
+                      tabIndex={0}
                       className="subtask-title"
                       onClick={() => onOpenTask(subtask.id)}
+                      onKeyDown={(event) =>
+                        handleTitleButtonKeyDown(event, () => onOpenTask(subtask.id))
+                      }
                     >
-                      {subtask.title}
-                    </button>
+                      <TaskTitleText title={subtask.title} />
+                    </span>
 
                     <button
                       type="button"
