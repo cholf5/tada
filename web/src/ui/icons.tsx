@@ -32,8 +32,8 @@ export type IconName =
   | 'listPlus'
   | 'folderX'
   | 'clipboardCopy'
-  | 'group'
-  | 'groupPlus';
+  | 'folder'
+  | 'folderPlus';
 
 const ICONS: Record<IconName, ReactNode> = {
   menu: (
@@ -241,26 +241,16 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="m14.5 10.5-5 5" />
     </>
   ),
-  // 分组图标：圆角矩形 + 左侧竖线（新建分组行的行首图标）
-  group: (
-    <>
-      <rect x="4" y="5" width="14.5" height="14" rx="2.5" />
-      <path d="M7.5 8.5v7" />
-    </>
+  // 分组行首图标：Lucide folder，与 folderPlus / folderX 保持一族
+  folder: (
+    <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
   ),
-  // 新建分组小按钮：组图标右下角加实心加号徽章，加号用 evenodd 挖空露出背景
-  groupPlus: (
+  // 新建分组小按钮：Lucide folder-plus，与右键菜单里取消分组的 folderX 成对
+  folderPlus: (
     <>
-      {/* 矩形在右下角断开，给徽章让位 */}
-      <path d="M6.5 5h9.5a2.5 2.5 0 0 1 2.5 2.5v5.6" />
-      <path d="M4 7.5v9a2.5 2.5 0 0 1 2.5 2.5h6.8" />
-      <path d="M7.5 8.5v7" />
-      <path
-        fill="currentColor"
-        stroke="none"
-        fillRule="evenodd"
-        d="M17.5 13a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9ZM16.7 15.3h1.6v1.4h1.4v1.6h-1.4v1.4h-1.6v-1.4h-1.4v-1.6h1.4Z"
-      />
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+      <path d="M12 10v6" />
+      <path d="M9 13h6" />
     </>
   ),
   // 复制为 Markdown：Lucide clipboard-copy，与 copy（纯复制）区分开

@@ -747,7 +747,7 @@ export function Sidebar({
             commitGroup();
           }}
         >
-          <Icon name="group" size={16} />
+          <Icon name="folder" size={16} />
           <input
             value={newGroupName}
             maxLength={LIMITS.groupName}
@@ -809,7 +809,7 @@ export function Sidebar({
           aria-label={t('sidebar.newGroup')}
           onClick={() => setAddingGroup(true)}
         >
-          <Icon name="groupPlus" size={16} />
+          <Icon name="folderPlus" size={16} />
         </button>
       </div>
 
