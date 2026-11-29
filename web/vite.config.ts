@@ -87,6 +87,7 @@ export default defineConfig({
           dexie: ['dexie'],
           dnd: ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
           zod: ['zod'],
+          md: ['react-markdown', 'remark-gfm'],
         },
       },
     },

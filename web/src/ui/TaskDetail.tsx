@@ -13,6 +13,7 @@ import { ContextMenu, useContextMenu } from './ContextMenu';
 import { buildSubtaskMenuItems } from './menuItems';
 import { confirmPendingSubtasks } from './taskHandlers';
 import { Icon } from './icons';
+import { NotesEditor } from './NotesEditor';
 import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
 
 /**
@@ -46,11 +47,9 @@ export function TaskDetail({
   // 右键菜单当前指向的子任务快照：菜单渲染期间行可能重渲染，动作按快照执行
   const [menuSubtask, setMenuSubtask] = useState<TaskRow | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
-  const notesRef = useRef<HTMLTextAreaElement | null>(null);
   const subtaskInputRef = useRef<HTMLInputElement | null>(null);
   // 用户真正改过内容才标记 dirty；只聚焦不算，远端同步仍然可以刷新
   const titleDirty = useRef(false);
-  const notesDirty = useRef(false);
 
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const isSubtask = task.parentId !== null;
@@ -86,15 +85,6 @@ export function TaskDetail({
     }
   }, [task.title]);
 
-  // 备注同理，正在编辑的字段不覆盖
-  useEffect(() => {
-    const textarea = notesRef.current;
-    const next = task.notes ?? '';
-    if (textarea && !notesDirty.current && textarea.value !== next) {
-      textarea.value = next;
-    }
-  }, [task.notes]);
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -111,13 +101,6 @@ export function TaskDetail({
       return;
     }
     if (value !== task.title) void actions.updateTask(task.id, { title: value });
-  };
-
-  const saveNotes = (textarea: HTMLTextAreaElement) => {
-    const value = textarea.value;
-    const next = value.trim() === '' ? null : value;
-    notesDirty.current = false;
-    if (next !== task.notes) void actions.updateTask(task.id, { notes: next });
   };
 
   const addSubtask = async (event: FormEvent) => {
@@ -229,18 +212,10 @@ export function TaskDetail({
         }}
       />
 
-      <textarea
-        ref={notesRef}
-        className="detail-notes"
-        defaultValue={task.notes ?? ''}
-        placeholder={t('detail.notesPlaceholder')}
-        maxLength={LIMITS.taskNotes}
-        aria-label={t('detail.notes')}
-        rows={4}
-        onChange={() => {
-          notesDirty.current = true;
-        }}
-        onBlur={(event) => saveNotes(event.currentTarget)}
+      {/* 备注是 Markdown 源文本：编辑走「写入 / 预览」两态，保存链路在 NotesEditor 内 */}
+      <NotesEditor
+        notes={task.notes}
+        onSave={(next) => void actions.updateTask(task.id, { notes: next })}
       />
 
       {isSubtask ? null : (
