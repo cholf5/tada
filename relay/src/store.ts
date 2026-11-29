@@ -261,11 +261,17 @@ function randomPairingCode(): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
+/** 识别主键冲突：测试用 node:sqlite 与线上 D1 的报错都带这句话。 */
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('UNIQUE constraint failed');
+}
+
 /**
  * 由已配对设备（持有有效 token）生成一个一次性配对码。
  *
  * INSERT 与过期清理在同一个 batch（事务）里；码是 40 bit 随机值，
- * 极小概率撞上未消费的同码，撞了就换一个重试。
+ * 极小概率撞上未消费的同码，撞了就换一个重试。其他错误（瞬时故障等）
+ * 不是撞码，原样抛出让上层返回 500，不拿重试掩盖真实故障。
  */
 export async function createPairingCode(
   db: D1Like,
@@ -290,7 +296,8 @@ export async function createPairingCode(
           .bind(cleanupCutoff),
       ]);
       return { code, expiresAt };
-    } catch {
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
       // 主键冲突：几乎不可能，重试换码
     }
   }

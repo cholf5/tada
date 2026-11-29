@@ -579,4 +579,34 @@ describe('生成配对码（真实 SQL）', () => {
     expect(await getCode(db, 'OLDC0DE123')).toBeNull();
     expect(await getCode(db, issued.code)).not.toBeNull();
   });
+
+  it('主键冲突时换一个码重试', async () => {
+    const db = makeDb();
+    const realBatch = db.batch.bind(db);
+    let calls = 0;
+    db.batch = async (statements) => {
+      calls++;
+      // 第一次模拟撞码（node:sqlite 与 D1 的报错都带这句话），之后走真实 batch
+      if (calls === 1) {
+        throw new Error('UNIQUE constraint failed: pairing_codes.code');
+      }
+      return realBatch(statements);
+    };
+
+    const issued = await createPairingCode(db, NOW);
+
+    expect(calls).toBe(2);
+    expect(issued.code).toMatch(/^[0-9A-F]{10}$/);
+    expect(await getCode(db, issued.code)).not.toBeNull();
+  });
+
+  it('非撞码错误不重试，直接抛出', async () => {
+    const db = makeDb();
+    const boom = new Error('D1_ERROR: something transient');
+    db.batch = async () => {
+      throw boom;
+    };
+
+    await expect(createPairingCode(db, NOW)).rejects.toBe(boom);
+  });
 });

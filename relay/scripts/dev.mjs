@@ -26,7 +26,11 @@ const wranglerJs = join(
 function run(args) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [wranglerJs, ...args], { stdio: 'inherit' });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`退出码 ${code}`))));
+    child.on('exit', (code, signal) => {
+      // Ctrl+C / kill 停掉 wrangler 属于正常退出，不当失败处理
+      if (code === 0 || signal) resolve();
+      else reject(new Error(`退出码 ${code}`));
+    });
     child.on('error', reject);
   });
 }
@@ -49,4 +53,9 @@ try {
 console.log(`\n开发配对码: ${DEV_CODE}   （每次启动刷新，10 分钟内有效）`);
 console.log('配对链接（前端 dev server）: http://localhost:5173/pair?code=' + DEV_CODE + '\n');
 
-await run(['dev']);
+try {
+  await run(['dev']);
+} catch (error) {
+  console.error('\nwrangler dev 退出：', error.message);
+  process.exit(1);
+}

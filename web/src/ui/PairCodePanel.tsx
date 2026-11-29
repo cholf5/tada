@@ -46,8 +46,10 @@ export function PairCodePanel({ token }: { token: string }) {
     const next = !open;
     setOpen(next);
     setError(null);
-    // 展开时才生成：码 10 分钟过期，提前生成会白白浪费有效期
-    if (next && code === null) void mint();
+    // 展开时才生成：码 10 分钟过期，提前生成会白白浪费有效期；
+    // 上次的码已过期就重新铸一枚，别把扫不开的死码留在面板上
+    const expired = expiresAt !== null && Date.parse(expiresAt) <= Date.now();
+    if (next && (code === null || expired)) void mint();
   };
 
   const copyLink = async () => {
@@ -83,11 +85,18 @@ export function PairCodePanel({ token }: { token: string }) {
   }
 
   const link = code ? buildPairLink(code) : '';
-  const expiresTime = expiresAt
-    ? new Date(expiresAt).toLocaleTimeString(lang === 'zh' ? 'zh-CN' : 'en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+  const locale = lang === 'zh' ? 'zh-CN' : 'en-US';
+  const expiry = expiresAt ? new Date(expiresAt) : null;
+  // 跨天只显示 HH:MM 会歧义（23:55 铸码 → 「有效期至 00:05」看不出是第二天）
+  const expiresTime = expiry
+    ? expiry.toDateString() === new Date().toDateString()
+      ? expiry.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+      : new Intl.DateTimeFormat(locale, {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(expiry)
     : null;
 
   return (

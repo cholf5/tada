@@ -137,7 +137,7 @@ npx wrangler d1 execute tada --remote --command \
 - **LWW**：同一行以 `hlc` 较大者为准，旧的直接丢弃。单人使用足够。
 - **墓碑删除**：删除是 `deleted = 1`，永不物理删除，否则另一端会把它复活。
 - **配对原子化**：消费配对码与创建设备在同一个 D1 batch（事务）里，失败整体回滚。
-- **配对码清理**：每次配对顺手删除过期超过一天的码，避免表无限增长。
+- **配对码清理**：每次配对或生成配对码时顺手删除过期超过一天的码，避免表无限增长。
 - **设备活跃时间**：鉴权成功时最多每小时刷新一次 `devices.last_seen_at`，只作运维信息，不影响鉴权结果。
 - **API 不缓存**：所有 `/api/*` 响应带 `Cache-Control: no-store`；未知 `/api/*` 返回 404 JSON，不会落到 SPA。
 - **seq 空洞无害**：每个改动先抢一个 seq；被 LWW 丢弃的写入也会消耗序号，所以 seq 不连续是正常的。
@@ -151,4 +151,4 @@ npm run dev -w @tada/relay    # wrangler dev，127.0.0.1:8787
 npm run dev -w @tada/web      # Vite，5173，/api 代理到 8787
 ```
 
-本地建表：`npm run db:init:local -w @tada/relay`。
+本地建表不用单独跑：`npm run dev -w @tada/relay` 启动时会自动建表并播种开发配对码 `AAAA111111`（`db:init:local` 保留为幂等的手动入口）。
