@@ -29,6 +29,7 @@ const zh = {
 
   /* 侧栏 / 导航 */
   'nav.today': '今天',
+  'nav.planned': '计划内',
   'nav.all': '全部',
   'nav.completed': '已完成',
   'nav.settings': '设置',
@@ -55,6 +56,13 @@ const zh = {
   'today.emptyTitle': '今天没有到期的任务',
   'today.emptyHint': '给任务设置截止日期，它就会出现在这里。',
   'today.overdue': '逾期',
+
+  'planned.count': '{count} 个待办',
+  'planned.tomorrow': '明天',
+  'planned.thisWeek': '本周',
+  'planned.later': '以后',
+  'planned.emptyTitle': '没有计划中的任务',
+  'planned.emptyHint': '给任务设置截止日期，它就会按日期出现在这里。',
 
   'all.count': '{count} 个未完成',
   'all.emptyTitle': '没有未完成的任务',
@@ -305,6 +313,7 @@ const en: Record<MessageKey, string> = {
 
   /* 侧栏 / 导航 */
   'nav.today': 'Today',
+  'nav.planned': 'Planned',
   'nav.all': 'All',
   'nav.completed': 'Completed',
   'nav.settings': 'Settings',
@@ -331,6 +340,13 @@ const en: Record<MessageKey, string> = {
   'today.emptyTitle': 'Nothing due today',
   'today.emptyHint': 'Give a task a due date and it will show up here.',
   'today.overdue': 'Overdue',
+
+  'planned.count': '{count} to-dos',
+  'planned.tomorrow': 'Tomorrow',
+  'planned.thisWeek': 'This week',
+  'planned.later': 'Later',
+  'planned.emptyTitle': 'No planned tasks',
+  'planned.emptyHint': 'Give a task a due date and it will show up here, grouped by date.',
 
   'all.count': '{count} open',
   'all.emptyTitle': 'Nothing left to do',

@@ -13,6 +13,7 @@ import { AllView } from './AllView';
 import { CompletedView } from './CompletedView';
 import { EmptyState } from './EmptyState';
 import { ListView } from './ListView';
+import { PlannedView } from './PlannedView';
 import { SearchResults } from './SearchResults';
 import { SettingsView } from './SettingsView';
 import { Sidebar } from './Sidebar';
@@ -52,17 +53,24 @@ export function Workspace({
 
   const lists = useLive(() => liveLists(db), [db]) ?? [];
   const subtaskCounts = useSubtaskCounts(db);
-  const counts =
+  // 同一次全库扫描里顺带算出「计划内」计数：有截止日期且属于已知列表的未完成顶层任务，
+  // 口径与 PlannedView 的任务总数一致，不另开一次全表遍历。
+  const { counts, plannedCount } =
     useLive(async () => {
       const rows = await db.tasks
         .filter(
           (task) => task.deleted === 0 && task.done === 0 && task.parentId === null,
         )
         .toArray();
+      const known = new Set(lists.map((list) => list.id));
       const result: Record<string, number> = {};
-      for (const row of rows) result[row.listId] = (result[row.listId] ?? 0) + 1;
-      return result;
-    }, [db]) ?? {};
+      let planned = 0;
+      for (const row of rows) {
+        result[row.listId] = (result[row.listId] ?? 0) + 1;
+        if (row.dueAt !== null && known.has(row.listId)) planned += 1;
+      }
+      return { counts: result, plannedCount: planned };
+    }, [db, lists]) ?? { counts: {} as Record<string, number>, plannedCount: 0 };
 
   const [view, setView] = useState<View>(
     initialPairCode ? { kind: 'settings' } : { kind: 'today' },
@@ -231,6 +239,17 @@ export function Workspace({
       );
     }
 
+    if (view.kind === 'planned') {
+      return (
+        <PlannedView
+          db={db}
+          lists={lists}
+          handlers={handlers}
+          subtaskCounts={subtaskCounts}
+        />
+      );
+    }
+
     if (view.kind === 'all') {
       return (
         <AllView
@@ -268,6 +287,7 @@ export function Workspace({
       <Sidebar
         lists={lists}
         counts={counts}
+        plannedCount={plannedCount}
         view={view}
         open={drawerOpen}
         onNavigate={navigate}

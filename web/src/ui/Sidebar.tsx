@@ -20,6 +20,7 @@ import { useSortableSensors } from './useSortableSensors';
 
 const NAV: { view: View; labelKey: MessageKey; icon: IconName }[] = [
   { view: { kind: 'today' }, labelKey: 'nav.today', icon: 'sun' },
+  { view: { kind: 'planned' }, labelKey: 'nav.planned', icon: 'calendar' },
   { view: { kind: 'all' }, labelKey: 'nav.all', icon: 'inbox' },
   { view: { kind: 'completed' }, labelKey: 'nav.completed', icon: 'check' },
 ];
@@ -71,6 +72,7 @@ function SortableListButton({
 export function Sidebar({
   lists,
   counts,
+  plannedCount,
   view,
   open,
   onNavigate,
@@ -79,6 +81,8 @@ export function Sidebar({
 }: {
   lists: ListRow[];
   counts: Record<string, number>;
+  /** 「计划内」入口的未完成计数；与 PlannedView 的任务总数同口径 */
+  plannedCount: number;
   view: View;
   open: boolean;
   onNavigate: (view: View) => void;
@@ -134,6 +138,8 @@ export function Sidebar({
       <nav className="sidebar-nav">
         {NAV.map((item) => {
           const active = view.kind === item.view.kind;
+          // 导航项只有「计划内」带计数；为 0 时不显示，与列表项口径一致
+          const count = item.view.kind === 'planned' ? plannedCount : undefined;
           return (
             <button
               key={item.labelKey}
@@ -144,6 +150,9 @@ export function Sidebar({
             >
               <Icon name={item.icon} size={18} />
               <span className="list-name">{t(item.labelKey)}</span>
+              {count !== undefined && count > 0 ? (
+                <span className="list-count">{count}</span>
+              ) : null}
             </button>
           );
         })}

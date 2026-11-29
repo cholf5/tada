@@ -1,0 +1,126 @@
+import { useLive } from '../hooks/useLive';
+import { useI18n } from '../hooks/useI18n';
+import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
+import { useToday } from '../hooks/useToday';
+import type { TadaDb, ListRow, TaskRow } from '../db/schema';
+import type { MessageKey } from '../lib/i18n';
+import { groupPlannedTasks, type PlannedGroupKey } from '../lib/planned';
+import { EmptyState } from './EmptyState';
+import { TaskRow as TaskItem } from './TaskRow';
+import type { TaskHandlers } from './taskHandlers';
+
+/** 组 key → 文案；逾期与今天复用现有词条，与「今天」视图的用词保持一致 */
+const GROUP_LABEL: Record<PlannedGroupKey, MessageKey> = {
+  overdue: 'today.overdue',
+  today: 'nav.today',
+  tomorrow: 'planned.tomorrow',
+  thisWeek: 'planned.thisWeek',
+  later: 'planned.later',
+};
+
+export function PlannedView({
+  db,
+  lists,
+  handlers,
+  subtaskCounts,
+}: {
+  db: TadaDb;
+  lists: ListRow[];
+  handlers: TaskHandlers;
+  subtaskCounts?: SubtaskCounts;
+}) {
+  const { t } = useI18n();
+  const today = useToday();
+  // 有截止日期且未完成的顶层任务；分组所需的「今天」在渲染时从 useToday 取，
+  // 跨午夜只影响分组结果，不影响查询集合，所以不进查询依赖。
+  const tasks =
+    useLive(async () => {
+      const rows = await db.tasks
+        .filter(
+          (task) =>
+            task.deleted === 0 &&
+            task.done === 0 &&
+            task.parentId === null &&
+            task.dueAt !== null,
+        )
+        .toArray();
+      const known = new Set(lists.map((list) => list.id));
+      return rows.filter((task) => known.has(task.listId));
+    }, [db, lists]) ?? [];
+
+  const groups = groupPlannedTasks(tasks, today);
+  const names = new Map(lists.map((list) => [list.id, list.name] as const));
+
+  return (
+    <section className="view">
+      <header className="view-header">
+        <h1 className="view-title">{t('nav.planned')}</h1>
+        <span className="view-count">{t('planned.count', { count: tasks.length })}</span>
+      </header>
+
+      {tasks.length === 0 ? (
+        <EmptyState title={t('planned.emptyTitle')} hint={t('planned.emptyHint')} />
+      ) : (
+        <div className="groups">
+          {groups.map((group) => (
+            <TaskGroup
+              key={group.key}
+              title={t(GROUP_LABEL[group.key])}
+              tone={group.key === 'overdue' ? 'overdue' : undefined}
+              tasks={group.tasks}
+              lists={lists}
+              names={names}
+              handlers={handlers}
+              subtaskCounts={subtaskCounts}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TaskGroup({
+  title,
+  tasks,
+  lists,
+  names,
+  handlers,
+  subtaskCounts,
+  tone,
+}: {
+  title: string;
+  tasks: TaskRow[];
+  lists: ListRow[];
+  names: Map<string, string>;
+  handlers: TaskHandlers;
+  subtaskCounts?: SubtaskCounts;
+  tone?: 'overdue';
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="group">
+      <h2 className={`group-title${tone === 'overdue' ? ' is-overdue' : ''}`}>
+        {title}
+        <span className="badge-count">{tasks.length}</span>
+      </h2>
+      <ul className="task-list">
+        {tasks.map((task) => (
+          <TaskItem
+            key={task.id}
+            task={task}
+            lists={lists}
+            showList
+            listName={names.get(task.listId) ?? t('common.unknownList')}
+            subtaskCounts={subtaskCounts}
+            onToggle={handlers.onToggle}
+            onOpen={handlers.onOpen}
+            onRename={handlers.onRename}
+            onMove={handlers.onMove}
+            onDelete={handlers.onDelete}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
