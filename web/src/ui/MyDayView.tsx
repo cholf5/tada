@@ -7,7 +7,7 @@ import { useI18n } from '../hooks/useI18n';
 import { useAutoToday } from '../hooks/useAutoToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
 import { useToday } from '../hooks/useToday';
-import { selectDueTodayForMyDay, selectMyDayTasks } from '../lib/myday';
+import { selectCompletedMyDayTasks, selectDueTodayForMyDay, selectMyDayTasks } from '../lib/myday';
 import { listDisplayName } from '../lib/listName';
 import type { AppActions } from '../state/actions';
 import { EmptyState } from './EmptyState';
@@ -23,7 +23,9 @@ import { useSortableSensors } from './useSortableSensors';
  * - 计划区：手动加入的任务（myDayAt === 今天），区内可拖拽排序（myDayOrderKey），
  *   与任务在原列表里的位置互不影响；跨午夜 myDayAt 失配即自动清零；
  * - 「今天截止」自动区：截止日期是今天的任务自动出现（设置里可关，默认开），
- *   排除已在计划区的；没有成员状态，不想要就改截止日期或关开关。
+ *   排除已在计划区的；没有成员状态，不想要就改截止日期或关开关；
+ * - 「已完成」区：当天完成、且 myDayAt === 今天的计划任务，默认折叠；
+ *   完成不改成员状态，当天可在这里恢复，跨午夜后随 myDayAt 失配自动离开。
  */
 export function MyDayView({
   db,
@@ -45,7 +47,7 @@ export function MyDayView({
   const today = useToday();
   const autoToday = useAutoToday();
 
-  // 一次全库扫描同时算出计划区与自动区：排除集来自计划区结果，二者保持同源
+  // 一次全库扫描同时算出计划区、自动区与已完成区：排除集来自计划区结果，二者保持同源
   const dayData =
     useLive(async () => {
       const rows = await db.tasks.toArray();
@@ -56,10 +58,12 @@ export function MyDayView({
         today,
         new Set(plannedNow.map((task) => task.id)),
       );
-      return { planned: plannedNow, dueToday: dueTodayNow };
-    }, [db, lists, today]) ?? { planned: [], dueToday: [] };
+      const completedNow = selectCompletedMyDayTasks(rows, lists, today);
+      return { planned: plannedNow, dueToday: dueTodayNow, completed: completedNow };
+    }, [db, lists, today]) ?? { planned: [], dueToday: [], completed: [] };
   const planned = dayData.planned;
   const dueToday = dayData.dueToday;
+  const completed = dayData.completed;
 
   const names = new Map(
     lists.map((list) => [list.id, listDisplayName(list, t)] as const),
@@ -95,7 +99,7 @@ export function MyDayView({
       {/* 直接新建的任务落进内置「任务」列表并自动加入今天 */}
       <QuickAdd listId={TASKS_LIST_ID} actions={actions} myDay />
 
-      {total === 0 ? (
+      {total === 0 && completed.length === 0 ? (
         <EmptyState title={t('myday.emptyTitle')} hint={t('myday.emptyHint')} />
       ) : (
         <>
@@ -156,6 +160,35 @@ export function MyDayView({
                 ))}
               </ul>
             </div>
+          ) : null}
+
+          {/* 当天完成的计划任务默认折叠；跨午夜 myDayAt 失配后自然不再出现在第二天 */}
+          {completed.length > 0 ? (
+            <details className="completed-section">
+              <summary>
+                {t('nav.completed')}
+                <span className="badge-count">{completed.length}</span>
+              </summary>
+              <ul className="task-list">
+                {completed.map((task) => (
+                  <TaskItem
+                    key={task.id}
+                    task={task}
+                    lists={lists}
+                    showList
+                    listName={names.get(task.listId) ?? t('common.unknownList')}
+                    subtaskCounts={subtaskCounts}
+                    selected={task.id === selectedTaskId}
+                    onToggle={handlers.onToggle}
+                    onOpen={handlers.onOpen}
+                    onRename={handlers.onRename}
+                    onMove={handlers.onMove}
+                    onDelete={handlers.onDelete}
+                    menuHandlers={handlers}
+                  />
+                ))}
+              </ul>
+            </details>
           ) : null}
         </>
       )}

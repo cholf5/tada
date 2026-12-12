@@ -38,7 +38,7 @@ function byListThenOrderKey(lists: ListRow[]): (a: TaskRow, b: TaskRow) => numbe
  * 计划区：今天被手动加入我的一天的未完成顶层任务，按加入 / 拖拽后的顺序排列。
  *
  * 成员判定是 `myDayAt === today`：跨午夜旧值天然失配，每日清零不需要任何重置写入；
- * 任务本体留在原列表，完成 / 删除 / 所属列表已删的行不出现。
+ * 任务本体留在原列表，已完成的行交给 selectCompletedMyDayTasks，删除 / 所属列表已删的行不出现。
  */
 export function selectMyDayTasks(
   tasks: TaskRow[],
@@ -82,6 +82,31 @@ export function selectDueTodayForMyDay(
         !excludeIds.has(task.id),
     )
     .sort(byListThenOrderKey(lists));
+}
+
+/**
+ * 「已完成」区：今天被手动加入我的一天、且已完成（含当天完成）的顶层任务。
+ *
+ * 成员判定与计划区完全一致（`myDayAt === today`）：勾选完成不会清掉成员状态，
+ * 所以当天的已完成任务留在这个区里；跨午夜旧值失配后，第二天的我的一天不再显示它。
+ * 排序按完成时间倒序，与列表视图底部的已完成区同口径。
+ */
+export function selectCompletedMyDayTasks(
+  tasks: TaskRow[],
+  lists: ListRow[],
+  today: string,
+): TaskRow[] {
+  const known = new Set(lists.filter((list) => list.deleted === 0).map((list) => list.id));
+  return tasks
+    .filter(
+      (task) =>
+        task.deleted === 0 &&
+        task.done === 1 &&
+        task.parentId === null &&
+        task.myDayAt === today &&
+        known.has(task.listId),
+    )
+    .sort((a, b) => (b.doneAt ?? b.updatedAt).localeCompare(a.doneAt ?? a.updatedAt));
 }
 
 /* ------------------------------------------------------------------ *

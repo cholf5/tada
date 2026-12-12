@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ListRow, TaskRow } from '../db/schema';
-import { getAutoToday, readAutoToday, selectDueTodayForMyDay, selectMyDayTasks, setAutoToday } from './myday';
+import {
+  getAutoToday,
+  readAutoToday,
+  selectCompletedMyDayTasks,
+  selectDueTodayForMyDay,
+  selectMyDayTasks,
+  setAutoToday,
+} from './myday';
 
 const TS = '2026-01-01T00:00:00.000Z';
 const TODAY = '2026-11-29';
@@ -75,6 +82,43 @@ describe('selectMyDayTasks（计划区）', () => {
       'a',
       'b',
       'c',
+    ]);
+  });
+});
+
+describe('selectCompletedMyDayTasks（已完成区）', () => {
+  it('只留今天加入且已完成的顶层任务，按完成时间倒序', () => {
+    const lists = [makeList('list-1', 'a0')];
+    const tasks = [
+      makeTask({ id: 'done-early', myDayAt: TODAY, done: 1, doneAt: '2026-11-29T08:00:00.000Z' }),
+      makeTask({ id: 'done-late', myDayAt: TODAY, done: 1, doneAt: '2026-11-29T20:00:00.000Z' }),
+      // 未完成：仍留在计划区，不进已完成区
+      makeTask({ id: 'open', myDayAt: TODAY }),
+      // 昨天加入、今天完成的：跨午夜失配后不属于新一天
+      makeTask({ id: 'stale', myDayAt: '2026-11-28', done: 1, doneAt: TS }),
+      // 只是今天截止、没被手动加入：已完成也不进
+      makeTask({ id: 'due-only', dueAt: TODAY, done: 1, doneAt: TS }),
+      makeTask({ id: 'child', myDayAt: TODAY, done: 1, doneAt: TS, parentId: 'open' }),
+      makeTask({ id: 'deleted', myDayAt: TODAY, done: 1, doneAt: TS, deleted: 1 }),
+      makeTask({ id: 'unknown-list', listId: 'nope', myDayAt: TODAY, done: 1, doneAt: TS }),
+    ];
+
+    expect(selectCompletedMyDayTasks(tasks, lists, TODAY).map((task) => task.id)).toEqual([
+      'done-late',
+      'done-early',
+    ]);
+  });
+
+  it('没有 doneAt 的旧数据按 updatedAt 排', () => {
+    const lists = [makeList('list-1', 'a0')];
+    const tasks = [
+      makeTask({ id: 'newer', myDayAt: TODAY, done: 1, updatedAt: '2026-11-29T21:00:00.000Z' }),
+      makeTask({ id: 'older', myDayAt: TODAY, done: 1, updatedAt: '2026-11-29T09:00:00.000Z' }),
+    ];
+
+    expect(selectCompletedMyDayTasks(tasks, lists, TODAY).map((task) => task.id)).toEqual([
+      'newer',
+      'older',
     ]);
   });
 });

@@ -6,7 +6,7 @@ priority: P1
 size: M
 status: done
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-12
 blocked: none
 ---
 
@@ -106,6 +106,12 @@ Expected:
 - **P3-2（已修）**：会话中途内置列表被远端墓碑拉删时，我的一天直接新建会产出无列表归属的孤儿任务。修法：`createTask` 对 `TASKS_LIST_ID` 顺带 `ensureTasksList`（行健在时仅一次主键查询）；补墓碑场景测试。
 - **P3-3（记录不改）**：内置列表墓碑重建与远端墓碑的 LWW 竞争——本机时钟明显落后时会经历一次「重建被拒 → 拉回墓碑 → 下次启动重建胜出」的自愈循环。已记入 SPEC「已知限制」。
 - **P3-4（运维提醒，不改）**：只部署新 Worker、忘跑 ALTER 会让 tasks push 整体 500（与 starred 列先例同性质，INSERT 侧本就无缺列容错）；DEPLOY.md 已写明迁移步骤与顺序。
+
+### 2026-12-12（补「已完成」区）
+
+- 作者反馈：在我的一天里勾完成的任务会立即消失，当天看不到完成记录。补 `selectCompletedMyDayTasks`：`myDayAt === 今天` 且 `done === 1` 的顶层任务按完成时间倒序进「已完成」折叠区（与单列表页同款 `<details>`）；完成不改成员状态，跨午夜随 `myDayAt` 失配自然不再出现在第二天。
+- 空态判断改为「无未完成且无已完成」才出；头部与侧栏计数仍只算未完成（与单列表页口径一致）。
+- 测试：`lib/myday.test.ts` 增补过滤 + 倒序 2 例（该文件共 9 例）；typecheck / test / build 全过。
 
 ## Bugs
 
