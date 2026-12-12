@@ -1208,11 +1208,18 @@ button.sync-badge:hover {
   align-items: center;
   gap: 8px;
   padding: 8px 4px;
+  border-radius: var(--radius-sm);
   color: var(--text-secondary);
   font-size: 13px;
   cursor: pointer;
   list-style: none;
   user-select: none;
+  transition: background-color var(--transition);
+}
+
+/* 选中的任务被收进收起的已完成区：摘要整行给出选中提示；展开后由任务行自身高亮 */
+.completed-section summary.is-holding-selection {
+  background: var(--active-bg);
 }
 
 .completed-section summary::-webkit-details-marker {

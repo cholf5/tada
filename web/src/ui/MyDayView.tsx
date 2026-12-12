@@ -2,6 +2,7 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import type { ListRow, TadaDb } from '../db/schema';
 import { TASKS_LIST_ID } from '../db/schema';
+import { useDoneSection } from '../hooks/useDoneSection';
 import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
@@ -77,6 +78,15 @@ export function MyDayView({
 
   const names = new Map(
     lists.map((list) => [list.id, listDisplayName(list, t)] as const),
+  );
+  // 选中的任务被勾选完成时会移进已完成区：折叠状态尊重用户选择，不自动展开
+  const {
+    open: completedOpen,
+    setOpen: setCompletedOpen,
+    selectedHidden: selectedCompletedHidden,
+  } = useDoneSection(
+    completed.map((task) => task.id),
+    selectedTaskId,
   );
 
   const sensors = useSortableSensors();
@@ -176,8 +186,12 @@ export function MyDayView({
 
           {/* 当天完成的计划任务默认折叠；跨午夜 myDayAt 失配后自然不再出现在第二天 */}
           {completed.length > 0 ? (
-            <details className="completed-section">
-              <summary>
+            <details
+              className="completed-section"
+              open={completedOpen}
+              onToggle={(event) => setCompletedOpen(event.currentTarget.open)}
+            >
+              <summary className={selectedCompletedHidden ? 'is-holding-selection' : undefined}>
                 {t('nav.completed')}
                 <span className="badge-count">{completed.length}</span>
               </summary>

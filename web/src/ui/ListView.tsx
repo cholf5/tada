@@ -4,6 +4,7 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { tasksInList } from '../db/repo';
 import { TASKS_LIST_ID, type ListRow } from '../db/schema';
+import { useDoneSection } from '../hooks/useDoneSection';
 import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
@@ -103,6 +104,15 @@ export function ListView({
 
   const sortedDone = [...doneTasks].sort((a, b) =>
     (b.doneAt ?? b.updatedAt).localeCompare(a.doneAt ?? a.updatedAt),
+  );
+  // 选中的任务被勾选完成时会移进已完成区：折叠状态尊重用户选择，不自动展开
+  const {
+    open: doneOpen,
+    setOpen: setDoneOpen,
+    selectedHidden: selectedDoneHidden,
+  } = useDoneSection(
+    sortedDone.map((task) => task.id),
+    selectedTaskId,
   );
 
   return (
@@ -217,8 +227,12 @@ export function ListView({
       )}
 
       {sortedDone.length > 0 ? (
-        <details className="completed-section">
-          <summary>
+        <details
+          className="completed-section"
+          open={doneOpen}
+          onToggle={(event) => setDoneOpen(event.currentTarget.open)}
+        >
+          <summary className={selectedDoneHidden ? 'is-holding-selection' : undefined}>
             {t('nav.completed')}
             <span className="badge-count">{sortedDone.length}</span>
           </summary>
