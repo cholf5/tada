@@ -1,3 +1,4 @@
+import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
@@ -37,7 +38,7 @@ export function PlannedView({
   const today = useToday();
   // 有截止日期且未完成的顶层任务；分组所需的「今天」在渲染时从 useToday 取，
   // 跨午夜只影响分组结果，不影响查询集合，所以不进查询依赖。
-  const tasks =
+  const loadedTasks =
     useLive(async () => {
       const rows = await db.tasks
         .filter(
@@ -50,9 +51,19 @@ export function PlannedView({
         .toArray();
       const known = new Set(lists.map((list) => list.id));
       return rows.filter((task) => known.has(task.listId));
-    }, [db, lists]) ?? [];
+    }, [db, lists]);
+  const tasks = loadedTasks ?? [];
 
   const groups = groupPlannedTasks(tasks, today);
+  // 空组不渲染、组随任务进出出现与消失；进入判定带上组 key，
+  // 组从无到有或任务跨组移动时同样能播动画
+  const entering = useEnteringIds(
+    loadedTasks
+      ? groups.flatMap((group) =>
+          group.tasks.map((task) => `${group.key}:${task.id}`),
+        )
+      : undefined,
+  );
   const names = new Map(
     lists.map((list) => [list.id, listDisplayName(list, t)] as const),
   );
@@ -71,9 +82,11 @@ export function PlannedView({
           {groups.map((group) => (
             <TaskGroup
               key={group.key}
+              groupKey={group.key}
               title={t(GROUP_LABEL[group.key])}
               tone={group.key === 'overdue' ? 'overdue' : undefined}
               tasks={group.tasks}
+              entering={entering}
               lists={lists}
               names={names}
               handlers={handlers}
@@ -88,8 +101,10 @@ export function PlannedView({
 }
 
 function TaskGroup({
+  groupKey,
   title,
   tasks,
+  entering,
   lists,
   names,
   handlers,
@@ -97,8 +112,11 @@ function TaskGroup({
   selectedTaskId,
   tone,
 }: {
+  groupKey: PlannedGroupKey;
   title: string;
   tasks: TaskRow[];
+  /** 刚进入列表的任务（键是「组 key:任务 id」，与上层的进入判定同口径） */
+  entering: ReadonlySet<string>;
   lists: ListRow[];
   names: Map<string, string>;
   handlers: TaskHandlers;
@@ -123,6 +141,7 @@ function TaskGroup({
             listName={names.get(task.listId) ?? t('common.unknownList')}
             subtaskCounts={subtaskCounts}
             selected={task.id === selectedTaskId}
+            entering={entering.has(`${groupKey}:${task.id}`)}
             onToggle={handlers.onToggle}
             onOpen={handlers.onOpen}
             onRename={handlers.onRename}

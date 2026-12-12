@@ -38,6 +38,8 @@ export interface TaskRowProps {
   dragging?: boolean;
   /** 详情面板正开着本行：高亮选中态 */
   selected?: boolean;
+  /** 刚进入当前列表：挂载时播一次下滑动画（离开列表不加动画） */
+  entering?: boolean;
   /** dnd-kit 的 listeners / attributes，挂在拖拽手柄上 */
   dragHandleProps?: TaskDragHandleProps;
   /** 桌面端也可以直接按住行主体拖拽（沿用旧版整行拖拽的手感） */
@@ -68,6 +70,7 @@ export function TaskRow({
   draggable = false,
   dragging = false,
   selected = false,
+  entering = false,
   dragHandleProps,
   onRowPointerDown,
   rowRef,
@@ -164,7 +167,7 @@ export function TaskRow({
       data-task-id={task.id}
       className={`task-row${task.done === 1 ? ' is-done' : ''}${dragging ? ' is-dragging' : ''}${
         selected ? ' is-selected' : ''
-      }`}
+      }${entering ? ' is-entering' : ''}`}
     >
       {draggable ? (
         <button

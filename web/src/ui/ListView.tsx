@@ -4,6 +4,7 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { tasksInList } from '../db/repo';
 import { TASKS_LIST_ID, type ListRow } from '../db/schema';
+import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
@@ -44,10 +45,19 @@ export function ListView({
 }) {
   const { t } = useI18n();
   const { starredToTop } = usePrefs();
-  const tasks = useLive(() => tasksInList(db, list.id, false), [db, list.id]) ?? [];
-  const doneTasks = useLive(() => tasksInList(db, list.id, true), [db, list.id]) ?? [];
+  const tasksLive = useLive(() => tasksInList(db, list.id, false), [db, list.id]);
+  const doneTasksLive = useLive(() => tasksInList(db, list.id, true), [db, list.id]);
+  const tasks = tasksLive ?? [];
+  const doneTasks = doneTasksLive ?? [];
   // 星标置顶是显示层排序：拖拽以渲染出的行序为准，键值跟着渲染序走
   const visibleTasks = sortStarredFirst(tasks, starredToTop);
+  // 未完成 / 已完成两个分段各自结算进入动画：完成时一行离开、另一行进入
+  const enteringTasks = useEnteringIds(
+    tasksLive ? visibleTasks.map((task) => task.id) : undefined,
+  );
+  const enteringDone = useEnteringIds(
+    doneTasksLive ? doneTasks.map((task) => task.id) : undefined,
+  );
   // 内置「任务」列表：标题固定、不可改名 / 配色 / 删除（我的一天的新建落点）
   const isBuiltInTasks = list.id === TASKS_LIST_ID;
 
@@ -198,6 +208,7 @@ export function ListView({
                   handlers={handlers}
                   subtaskCounts={subtaskCounts}
                   selected={task.id === selectedTaskId}
+                  entering={enteringTasks.has(task.id)}
                 />
               ))}
             </ul>
@@ -219,6 +230,7 @@ export function ListView({
                 lists={lists}
                 subtaskCounts={subtaskCounts}
                 selected={task.id === selectedTaskId}
+                entering={enteringDone.has(task.id)}
                 onToggle={handlers.onToggle}
                 onOpen={handlers.onOpen}
                 onRename={handlers.onRename}

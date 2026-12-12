@@ -1,5 +1,6 @@
 import { liveLists } from '../db/repo';
 import type { TadaDb, ListRow, TaskRow } from '../db/schema';
+import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
@@ -31,22 +32,30 @@ export function ImportantView({
   selectedTaskId?: string | null;
 }) {
   const { t } = useI18n();
-  const groups =
-    useLive(async () => {
-      const [rows, currentLists] = await Promise.all([
-        db.tasks
-          .filter(
-            (task) =>
-              task.deleted === 0 &&
-              task.done === 0 &&
-              task.parentId === null &&
-              task.starred === 1,
-          )
-          .toArray(),
-        liveLists(db),
-      ]);
-      return groupImportantTasks(rows, currentLists);
-    }, [db, lists]) ?? [];
+  const loadedGroups = useLive(async () => {
+    const [rows, currentLists] = await Promise.all([
+      db.tasks
+        .filter(
+          (task) =>
+            task.deleted === 0 &&
+            task.done === 0 &&
+            task.parentId === null &&
+            task.starred === 1,
+        )
+        .toArray(),
+      liveLists(db),
+    ]);
+    return groupImportantTasks(rows, currentLists);
+  }, [db, lists]);
+  const groups = loadedGroups ?? [];
+  // 组随空组消失；进入判定带上列表 id，组从无到有或跨列表移动时同样播动画
+  const entering = useEnteringIds(
+    loadedGroups
+      ? groups.flatMap(({ list, tasks }) =>
+          tasks.map((task) => `${list.id}:${task.id}`),
+        )
+      : undefined,
+  );
 
   const total = groups.reduce((sum, group) => sum + group.tasks.length, 0);
 
@@ -76,6 +85,7 @@ export function ImportantView({
                     lists={lists}
                     subtaskCounts={subtaskCounts}
                     selected={task.id === selectedTaskId}
+                    entering={entering.has(`${list.id}:${task.id}`)}
                     onToggle={handlers.onToggle}
                     onOpen={handlers.onOpen}
                     onRename={handlers.onRename}

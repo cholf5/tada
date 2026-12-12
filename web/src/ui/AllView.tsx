@@ -1,5 +1,6 @@
 import { byOrderKey, liveLists } from '../db/repo';
 import type { TadaDb, ListRow, TaskRow } from '../db/schema';
+import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
@@ -27,19 +28,24 @@ export function AllView({
 }) {
   const { t } = useI18n();
   const { starredToTop } = usePrefs();
-  const tasks =
-    useLive(async () => {
-      const [currentLists, rows] = await Promise.all([
-        liveLists(db),
-        db.tasks
-          .filter(
-            (task) => task.deleted === 0 && task.done === 0 && task.parentId === null,
-          )
-          .toArray(),
-      ]);
-      const known = new Set(currentLists.map((list) => list.id));
-      return rows.filter((task) => known.has(task.listId)).sort(byOrderKey);
-    }, [db]) ?? [];
+  const loadedTasks = useLive(async () => {
+    const [currentLists, rows] = await Promise.all([
+      liveLists(db),
+      db.tasks
+        .filter(
+          (task) => task.deleted === 0 && task.done === 0 && task.parentId === null,
+        )
+        .toArray(),
+    ]);
+    const known = new Set(currentLists.map((list) => list.id));
+    return rows.filter((task) => known.has(task.listId)).sort(byOrderKey);
+  }, [db]);
+  const tasks = loadedTasks ?? [];
+
+  // 进入判定带上列表 id：任务换列表、或同步落进某个分组时，新分组里的行播动画
+  const entering = useEnteringIds(
+    loadedTasks ? tasks.map((task) => `${task.listId}:${task.id}`) : undefined,
+  );
 
   const byList = new Map<string, TaskRow[]>();
   for (const task of tasks) {
@@ -77,6 +83,7 @@ export function AllView({
                       lists={lists}
                       subtaskCounts={subtaskCounts}
                       selected={task.id === selectedTaskId}
+                      entering={entering.has(`${list.id}:${task.id}`)}
                       onToggle={handlers.onToggle}
                       onOpen={handlers.onOpen}
                       onRename={handlers.onRename}

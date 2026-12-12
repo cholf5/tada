@@ -1,3 +1,4 @@
+import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
@@ -21,18 +22,22 @@ export function CompletedView({
   selectedTaskId?: string | null;
 }) {
   const { t } = useI18n();
-  const tasks =
-    useLive(async () => {
-      const rows = await db.tasks
-        .filter(
-          (task) => task.deleted === 0 && task.done === 1 && task.parentId === null,
-        )
-        .toArray();
-      const known = new Set(lists.map((list) => list.id));
-      return rows
-        .filter((task) => known.has(task.listId))
-        .sort((a, b) => (b.doneAt ?? b.updatedAt).localeCompare(a.doneAt ?? a.updatedAt));
-    }, [db, lists]) ?? [];
+  const loadedTasks = useLive(async () => {
+    const rows = await db.tasks
+      .filter(
+        (task) => task.deleted === 0 && task.done === 1 && task.parentId === null,
+      )
+      .toArray();
+    const known = new Set(lists.map((list) => list.id));
+    return rows
+      .filter((task) => known.has(task.listId))
+      .sort((a, b) => (b.doneAt ?? b.updatedAt).localeCompare(a.doneAt ?? a.updatedAt));
+  }, [db, lists]);
+  const tasks = loadedTasks ?? [];
+  // 新完成的任务（本机或远端同步）进入列表时播一次下滑动画
+  const entering = useEnteringIds(
+    loadedTasks ? tasks.map((task) => task.id) : undefined,
+  );
 
   const names = new Map(lists.map((list) => [list.id, list.name] as const));
 
@@ -56,6 +61,7 @@ export function CompletedView({
               listName={names.get(task.listId) ?? t('common.unknownList')}
               subtaskCounts={subtaskCounts}
               selected={task.id === selectedTaskId}
+              entering={entering.has(task.id)}
               onToggle={handlers.onToggle}
               onOpen={handlers.onOpen}
               onRename={handlers.onRename}

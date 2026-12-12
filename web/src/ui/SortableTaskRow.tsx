@@ -13,6 +13,7 @@ export function SortableTaskRow({
   handlers,
   subtaskCounts,
   selected,
+  entering,
   showList = false,
   listName,
 }: {
@@ -22,6 +23,8 @@ export function SortableTaskRow({
   subtaskCounts?: SubtaskCounts;
   /** 详情面板正开着本行：高亮选中态 */
   selected?: boolean;
+  /** 刚进入当前列表：挂载时播一次下滑动画 */
+  entering?: boolean;
   /** 跨列表聚合视图（我的一天）：行上补所属列表名 */
   showList?: boolean;
   listName?: string;
@@ -44,6 +47,7 @@ export function SortableTaskRow({
       listName={listName}
       subtaskCounts={subtaskCounts}
       selected={selected}
+      entering={entering}
       rowRef={setNodeRef}
       style={style}
       draggable

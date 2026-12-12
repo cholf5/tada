@@ -2,6 +2,7 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import type { ListRow, TadaDb } from '../db/schema';
 import { TASKS_LIST_ID } from '../db/schema';
+import { useEnteringIds } from '../hooks/useEnteringIds';
 import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import { useAutoToday } from '../hooks/useAutoToday';
@@ -48,22 +49,31 @@ export function MyDayView({
   const autoToday = useAutoToday();
 
   // 一次全库扫描同时算出计划区、自动区与已完成区：排除集来自计划区结果，二者保持同源
-  const dayData =
-    useLive(async () => {
-      const rows = await db.tasks.toArray();
-      const plannedNow = selectMyDayTasks(rows, lists, today);
-      const dueTodayNow = selectDueTodayForMyDay(
-        rows,
-        lists,
-        today,
-        new Set(plannedNow.map((task) => task.id)),
-      );
-      const completedNow = selectCompletedMyDayTasks(rows, lists, today);
-      return { planned: plannedNow, dueToday: dueTodayNow, completed: completedNow };
-    }, [db, lists, today]) ?? { planned: [], dueToday: [], completed: [] };
-  const planned = dayData.planned;
-  const dueToday = dayData.dueToday;
-  const completed = dayData.completed;
+  const dayData = useLive(async () => {
+    const rows = await db.tasks.toArray();
+    const plannedNow = selectMyDayTasks(rows, lists, today);
+    const dueTodayNow = selectDueTodayForMyDay(
+      rows,
+      lists,
+      today,
+      new Set(plannedNow.map((task) => task.id)),
+    );
+    const completedNow = selectCompletedMyDayTasks(rows, lists, today);
+    return { planned: plannedNow, dueToday: dueTodayNow, completed: completedNow };
+  }, [db, lists, today]);
+  const planned = dayData?.planned ?? [];
+  const dueToday = dayData?.dueToday ?? [];
+  const completed = dayData?.completed ?? [];
+  // 计划区 / 今天截止 / 已完成各自结算进入动画：完成与取消完成会让行在区间移动
+  const enteringPlanned = useEnteringIds(
+    dayData ? planned.map((task) => task.id) : undefined,
+  );
+  const enteringDueToday = useEnteringIds(
+    dayData ? dueToday.map((task) => task.id) : undefined,
+  );
+  const enteringCompleted = useEnteringIds(
+    dayData ? completed.map((task) => task.id) : undefined,
+  );
 
   const names = new Map(
     lists.map((list) => [list.id, listDisplayName(list, t)] as const),
@@ -123,6 +133,7 @@ export function MyDayView({
                       handlers={handlers}
                       subtaskCounts={subtaskCounts}
                       selected={task.id === selectedTaskId}
+                      entering={enteringPlanned.has(task.id)}
                       showList
                       listName={names.get(task.listId) ?? t('common.unknownList')}
                     />
@@ -148,6 +159,7 @@ export function MyDayView({
                     listName={names.get(task.listId) ?? t('common.unknownList')}
                     subtaskCounts={subtaskCounts}
                     selected={task.id === selectedTaskId}
+                    entering={enteringDueToday.has(task.id)}
                     onToggle={handlers.onToggle}
                     onOpen={handlers.onOpen}
                     onRename={handlers.onRename}
@@ -179,6 +191,7 @@ export function MyDayView({
                     listName={names.get(task.listId) ?? t('common.unknownList')}
                     subtaskCounts={subtaskCounts}
                     selected={task.id === selectedTaskId}
+                    entering={enteringCompleted.has(task.id)}
                     onToggle={handlers.onToggle}
                     onOpen={handlers.onOpen}
                     onRename={handlers.onRename}
