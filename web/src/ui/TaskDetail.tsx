@@ -81,10 +81,8 @@ export function TaskDetail({
   const completedAtText =
     task.done === 1 && task.doneAt ? formatCompletedAt(task.doneAt, lang) : '';
 
-  useEffect(() => {
-    titleRef.current?.focus();
-    titleRef.current?.select();
-  }, []);
+  // 打开详情不自动聚焦 / 选中标题：单击标题只负责打开详情（改名走行内重命名，
+  // 或在详情里自己点标题输入框），避免每次打开都高亮标题、误触改字。
 
   // 详情打开期间远端更新了标题：用户没编辑标题时同步成新值
   useEffect(() => {
