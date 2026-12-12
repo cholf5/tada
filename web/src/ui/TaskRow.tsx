@@ -88,6 +88,8 @@ export function TaskRow({
   const [draftTitle, setDraftTitle] = useState(task.title);
   const cancelTitleRef = useRef(false);
   const finishTitleRef = useRef(false);
+  /** 重命名失焦收尾的那一下点击不要再顺带打开详情 */
+  const suppressOpenRef = useRef(false);
   const rootRef = useRef<HTMLLIElement | null>(null);
   const today = useToday();
 
@@ -189,7 +191,16 @@ export function TaskRow({
         </span>
       </label>
 
-      <div className="task-body" onPointerDown={onRowPointerDown}>
+      <div
+        className="task-body"
+        onPointerDown={onRowPointerDown}
+        // 整块正文都可点击打开详情：标题、下面的 meta（子任务进度 / 截止 / 备注图标）都算。
+        // 重命名输入框渲染期间不响应；标题内的链接由 TaskTitleText 自行拦截冒泡。
+        onClick={() => {
+          if (editingTitle || suppressOpenRef.current) return;
+          onOpen(task);
+        }}
+      >
         {editingTitle ? (
           <input
             className="task-title-input"
@@ -205,6 +216,11 @@ export function TaskRow({
                 return;
               }
               finishTitle(true);
+              // blur 由点击正文其它位置触发时，紧随其后的 click 只负责收尾，不再打开详情
+              suppressOpenRef.current = true;
+              setTimeout(() => {
+                suppressOpenRef.current = false;
+              }, 0);
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') {
@@ -221,12 +237,11 @@ export function TaskRow({
           />
         ) : (
           // 标题容器不能用 button：HTML 内容模型禁止 button 里再嵌 <a>（交互元素不能嵌套）。
-          // 改用 span + role="button" 保住点击与键盘可达性，样式由 .task-title 补齐。
+          // 改用 span + role="button" 保住键盘可达性，点击由外层 .task-body 统一处理。
           <span
             role="button"
             tabIndex={0}
             className="task-title"
-            onClick={() => onOpen(task)}
             onKeyDown={(event) => handleTitleButtonKeyDown(event, () => onOpen(task))}
           >
             <TaskTitleText title={task.title} />

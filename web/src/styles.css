@@ -827,7 +827,8 @@ button.sync-badge:hover {
 .task-row {
   position: relative;
   display: flex;
-  align-items: flex-start;
+  /* 行内控件（拖拽手柄、勾选圆、星标、更多）统一相对整行垂直居中 */
+  align-items: center;
   gap: 9px;
   padding: 9px 8px 9px 2px;
   border-radius: var(--radius-sm);
@@ -852,7 +853,7 @@ button.sync-badge:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 0 0;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--text-secondary);
@@ -883,7 +884,6 @@ button.sync-badge:hover {
   display: inline-flex;
   width: 20px;
   height: 20px;
-  margin-top: 1px;
 }
 
 .checkbox input {
@@ -990,6 +990,8 @@ button.sync-badge:hover {
   flex-wrap: wrap;
   min-height: 0;
   font-size: 12px;
+  /* meta 区也是打开详情的一部分，给出可点击的指针暗示 */
+  cursor: pointer;
 }
 
 .list-tag {
@@ -2562,7 +2564,6 @@ button.detail-option {
   .drag-handle {
     /* 移动端没有 hover，手柄常显，长按/拖动都能开始排序 */
     opacity: 0.8;
-    padding-top: 4px;
   }
 }
 
