@@ -1808,6 +1808,13 @@ button.detail-option {
   border-top: 1px solid var(--border);
 }
 
+.footer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .footer-created {
   font-size: 12px;
   color: var(--text-secondary);

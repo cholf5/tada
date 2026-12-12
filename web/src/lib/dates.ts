@@ -78,6 +78,23 @@ export function formatCreatedAt(iso: string, lang: Lang = getLang()): string {
   });
 }
 
+/**
+ * 详情面板 footer 的完成时间文案：日期 + 时分（完成是近期事件，时刻有意义）。
+ * 中文 2023年4月6日 12:00 / 英文 April 6, 2023, 12:00 PM。
+ * 日期无效（异常数据）返回空串，由调用方隐藏该行。
+ */
+export function formatCompletedAt(iso: string, lang: Lang = getLang()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function formatLastSync(iso: string | null, lang: Lang = getLang()): string {
   if (!iso) return translate(lang, 'dates.neverSynced');
   const date = new Date(iso);

@@ -6,7 +6,7 @@ import { useLive } from '../hooks/useLive';
 import { useI18n } from '../hooks/useI18n';
 import { useToday } from '../hooks/useToday';
 import type { SubtaskCounts } from '../hooks/useSubtaskCounts';
-import { formatCreatedAt, formatDue, isOverdue } from '../lib/dates';
+import { formatCompletedAt, formatCreatedAt, formatDue, isOverdue } from '../lib/dates';
 import { listDisplayName } from '../lib/listName';
 import { confirmDelete, getContextMenuEnabled } from '../lib/prefs';
 import { copyTaskMarkdown } from '../lib/taskMarkdown';
@@ -25,7 +25,7 @@ import { TaskTitleText, handleTitleButtonKeyDown } from './TaskTitleText';
  *
  * 布局对齐 MS TO DO：头部一行（完成圆圈 + 标题 + 星标 + 关闭），
  * 下面依次是步骤清单（子任务）、选项行（我的一天 / 截止日期 / 所属列表 /
- * 复制 Markdown）、备注块，底部是创建时间 + 删除。
+ * 复制 Markdown）、备注块，底部是完成时间（已完成时）、创建时间 + 删除。
  */
 export function TaskDetail({
   db,
@@ -76,8 +76,10 @@ export function TaskDetail({
       [db, task.parentId],
     ) ?? null;
 
-  // 创建时间只做展示；格式化失败（异常数据）时为空串，footer 里整行隐藏
+  // 创建 / 完成时间只做展示；格式化失败（异常数据）时为空串，footer 里整行隐藏
   const createdAtText = formatCreatedAt(task.createdAt, lang);
+  const completedAtText =
+    task.done === 1 && task.doneAt ? formatCompletedAt(task.doneAt, lang) : '';
 
   useEffect(() => {
     titleRef.current?.focus();
@@ -412,9 +414,18 @@ export function TaskDetail({
       />
 
       <footer className="detail-footer">
-        {createdAtText ? (
-          <span className="footer-created">{t('detail.createdAt', { date: createdAtText })}</span>
-        ) : null}
+        <span className="footer-meta">
+          {completedAtText ? (
+            <span className="footer-created">
+              {t('detail.completedAt', { date: completedAtText })}
+            </span>
+          ) : null}
+          {createdAtText ? (
+            <span className="footer-created">
+              {t('detail.createdAt', { date: createdAtText })}
+            </span>
+          ) : null}
+        </span>
         <button
           type="button"
           className="icon-btn detail-delete"

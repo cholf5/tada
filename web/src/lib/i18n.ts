@@ -160,6 +160,7 @@ const zh = {
   'detail.list': '所属列表',
   'detail.cascadeConfirm': '还有 {count} 个未完成的子任务，一并标记为完成？',
   'detail.createdAt': '创建于 {date}',
+  'detail.completedAt': '完成于 {date}',
 
   /* 同步状态 */
   'sync.unpaired': '仅本机',
@@ -540,6 +541,7 @@ const en: Record<MessageKey, string> = {
   'detail.cascadeConfirm':
     'There are still unfinished subtasks ({count}). Mark them done too?',
   'detail.createdAt': 'Created {date}',
+  'detail.completedAt': 'Completed {date}',
 
   /* 同步状态 */
   'sync.unpaired': 'Local only',
