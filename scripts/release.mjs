@@ -129,9 +129,6 @@ function parseArgs(argv) {
   if (opts.bump && !['major', 'minor', 'patch', 'auto'].includes(opts.bump)) {
     throw new Error('--bump 只接受 major、minor、patch 或 auto');
   }
-  if (opts.from && !opts.noPush) {
-    // --from 只影响 CHANGELOG 范围，不改变提交历史，允许多次使用。
-  }
 
   return opts;
 }
@@ -586,19 +583,22 @@ async function main() {
 
   printPlan({ current, target, from, commits, isInitial });
 
-  if (opts.dryRun && !opts.check) {
+  if (opts.dryRun) {
     console.log('\n变更预览：\n');
     console.log(buildSection(target, today(), commits, isInitial));
-    console.log('预览结束。确认无误后去掉 --dry-run，并加 --yes 正式发布。');
-    return;
   }
 
-  if (!opts.skipChecks) {
+  const shouldCheck = !opts.skipChecks && (!opts.dryRun || opts.check);
+  if (shouldCheck) {
     runChecks();
   }
 
   if (opts.dryRun) {
-    console.log('\n校验通过（--dry-run，未修改文件）。');
+    console.log(
+      shouldCheck
+        ? '\n预览结束，校验通过（--dry-run，未修改文件）。'
+        : '\n预览结束（--dry-run，未跑校验；未修改文件）。',
+    );
     return;
   }
 
