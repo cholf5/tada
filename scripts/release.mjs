@@ -356,17 +356,17 @@ function writeVersion(version) {
 
 function githubRepo() {
   let url = '';
-  try {
-    url = JSON.parse(readFileSync('package.json', 'utf8')).repository?.url ?? '';
-  } catch {
-    // 读不到就用 remote 兜底
-  }
+  const remote = git(['remote', 'get-url', 'origin'], {
+    capture: true,
+    allowFail: true,
+  });
+  if (remote.status === 0) url = remote.stdout.trim();
   if (!url) {
-    const result = git(['remote', 'get-url', 'origin'], {
-      capture: true,
-      allowFail: true,
-    });
-    if (result.status === 0) url = result.stdout.trim();
+    try {
+      url = JSON.parse(readFileSync('package.json', 'utf8')).repository?.url ?? '';
+    } catch {
+      // 读不到就当作没有公开仓库地址，Release notes 里不生成 compare 链接
+    }
   }
 
   const clean = url.replace(/\.git$/, '').replace(/\/$/, '');
