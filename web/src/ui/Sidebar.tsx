@@ -143,7 +143,12 @@ function SortableListButton({
     onDuplicate: onDuplicateList,
     onPrint: onPrintList,
     onDelete: () => {
-      if (confirmDelete(t('list.deleteConfirm', { name: list.name }))) onDeleteList();
+      void confirmDelete(
+        t('list.deleteConfirm', { name: list.name }),
+        t('confirm.deleteListTitle'),
+      ).then((confirmed) => {
+        if (confirmed) onDeleteList();
+      });
     },
   });
 
@@ -244,9 +249,12 @@ function GroupSection({
     onUngroup: () => {
       if (draggedRef.current) return;
       // 与组头垃圾桶按钮同一确认：组内列表回到未分组，不删列表
-      if (confirmDelete(t('group.deleteConfirm', { name: section.group.name }))) {
-        onDelete(section.group.id);
-      }
+      void confirmDelete(
+        t('group.deleteConfirm', { name: section.group.name }),
+        t('confirm.deleteGroupTitle'),
+      ).then((confirmed) => {
+        if (confirmed) onDelete(section.group.id);
+      });
     },
   });
 
@@ -336,9 +344,12 @@ function GroupSection({
             aria-label={t('group.delete')}
             onClick={() => {
               if (draggedRef.current) return;
-              if (confirmDelete(t('group.deleteConfirm', { name: section.group.name }))) {
-                onDelete(section.group.id);
-              }
+              void confirmDelete(
+                t('group.deleteConfirm', { name: section.group.name }),
+                t('confirm.deleteGroupTitle'),
+              ).then((confirmed) => {
+                if (confirmed) onDelete(section.group.id);
+              });
             }}
           >
             <Icon name="trash" size={13} />

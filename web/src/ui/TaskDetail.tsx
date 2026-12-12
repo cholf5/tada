@@ -122,20 +122,22 @@ export function TaskDetail({
   };
 
   const handleDelete = () => {
-    if (
-      confirmDelete(
-        isSubtask ? t('detail.deleteSubtaskConfirm') : t('detail.deleteTaskConfirm'),
-      )
-    ) {
+    void confirmDelete(
+      isSubtask ? t('detail.deleteSubtaskConfirm') : t('detail.deleteTaskConfirm'),
+      isSubtask ? t('confirm.deleteSubtaskTitle') : t('confirm.deleteTitle'),
+    ).then((confirmed) => {
+      if (!confirmed) return;
       void actions.deleteTask(task.id);
       onClose();
-    }
+    });
   };
 
   const handleToggleDone = () => {
     // 有未完成子任务时先确认，取消则父任务保持未完成
-    if (!confirmPendingSubtasks(task, subtaskCounts?.get(task.id))) return;
-    void actions.setTaskDone(task.id, task.done === 0);
+    void confirmPendingSubtasks(task, subtaskCounts?.get(task.id)).then((confirmed) => {
+      if (!confirmed) return;
+      void actions.setTaskDone(task.id, task.done === 0);
+    });
   };
 
   // 详情里的子任务已经 live 加载好，直接传入不再查库；失败（非安全上下文）不给反馈
@@ -292,13 +294,12 @@ export function TaskDetail({
                     className="icon-btn tiny step-remove"
                     aria-label={t('detail.deleteSubtask')}
                     onClick={() => {
-                      if (
-                        confirmDelete(
-                          t('detail.deleteSubtaskConfirmNamed', { title: subtask.title }),
-                        )
-                      ) {
-                        void actions.deleteTask(subtask.id);
-                      }
+                      void confirmDelete(
+                        t('detail.deleteSubtaskConfirmNamed', { title: subtask.title }),
+                        t('confirm.deleteSubtaskTitle'),
+                      ).then((confirmed) => {
+                        if (confirmed) void actions.deleteTask(subtask.id);
+                      });
                     }}
                   >
                     <Icon name="close" size={14} />
@@ -443,9 +444,12 @@ export function TaskDetail({
             t,
             onToggleDone: () => void actions.setTaskDone(menuSubtask.id, menuSubtask.done === 0),
             onDelete: () => {
-              if (confirmDelete(t('detail.deleteSubtaskConfirmNamed', { title: menuSubtask.title }))) {
-                void actions.deleteTask(menuSubtask.id);
-              }
+              void confirmDelete(
+                t('detail.deleteSubtaskConfirmNamed', { title: menuSubtask.title }),
+                t('confirm.deleteSubtaskTitle'),
+              ).then((confirmed) => {
+                if (confirmed) void actions.deleteTask(menuSubtask.id);
+              });
             },
           })}
           onClose={() => {

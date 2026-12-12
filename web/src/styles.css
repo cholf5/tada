@@ -2597,6 +2597,127 @@ button.detail-option {
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * 应用内确认框：替代 window.confirm，删除 / 级联完成 / 解除配对共用。
+ * portal 到 body，z-index 压在右键菜单与全屏详情之上。
+ * ------------------------------------------------------------------ */
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.42);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: fade-in 140ms ease;
+}
+
+.confirm-card {
+  width: min(420px, 100%);
+  padding: 24px 24px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+  animation: confirm-in 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.confirm-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.confirm-icon.is-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.confirm-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.confirm-message {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.confirm-actions .btn {
+  min-width: 96px;
+  padding: 9px 16px;
+}
+
+.confirm-accept {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.confirm-accept:hover {
+  background: var(--accent);
+  opacity: 0.92;
+}
+
+.confirm-accept.is-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.confirm-accept.is-danger:hover {
+  background: var(--danger);
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .confirm-overlay {
+    padding: 16px 12px calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .confirm-card {
+    padding: 22px 18px 16px;
+  }
+
+  .confirm-actions .btn {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 /* ---- 打印列表（右键菜单「打印此列表」）：平时隐藏，打印时只显示打印节点 ---- */
 .print-root {
   display: none;

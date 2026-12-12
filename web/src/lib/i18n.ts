@@ -23,10 +23,20 @@ const zh = {
   'common.closeMenu': '关闭菜单',
   'common.saved': '已保存',
   'common.delete': '删除',
+  'common.cancel': '取消',
   'common.listName': '列表名称',
   'common.unknownList': '未知列表',
   'common.moveUp': '上移',
   'common.moveDown': '下移',
+
+  /* 应用内确认框 */
+  'confirm.deleteTitle': '删除任务？',
+  'confirm.deleteSubtaskTitle': '删除子任务？',
+  'confirm.deleteListTitle': '删除列表？',
+  'confirm.deleteGroupTitle': '删除分组？',
+  'confirm.completeTitle': '完成父任务？',
+  'confirm.completeAll': '一并完成',
+  'confirm.unpairTitle': '解除配对？',
 
   /* 侧栏 / 导航 */
   'nav.myday': '我的一天',
@@ -46,7 +56,7 @@ const zh = {
   /* 分组 */
   'group.rename': '重命名分组',
   'group.delete': '删除分组',
-  'group.deleteConfirm': '删除分组「{name}」？组内列表会回到顶层。',
+  'group.deleteConfirm': '「{name}」将被删除，组内列表会回到顶层。',
   'group.empty': '把列表拖到这里',
   'group.toggleCollapse': '折叠或展开分组',
   'group.ungroup': '取消分组列表',
@@ -100,7 +110,7 @@ const zh = {
   'list.missingTitle': '列表不存在',
   'list.missingHint': '它可能已在其他设备上删除。',
   'list.backToMyday': '回到我的一天',
-  'list.deleteConfirm': '删除列表「{name}」？列表内的任务会一起隐藏。',
+  'list.deleteConfirm': '「{name}」及列表内的任务都会被删除，无法撤销。',
   'list.changeColor': '修改列表颜色',
   'list.delete': '删除列表',
   'list.colorGroup': '列表颜色',
@@ -132,7 +142,7 @@ const zh = {
   'task.rename': '重命名',
   'task.moveTo': '将任务移动到…',
   'task.delete': '删除任务',
-  'task.deleteConfirm': '删除任务「{title}」？',
+  'task.deleteConfirm': '「{title}」将被删除，这项操作无法撤销。',
   'task.dueToday': '今天到期',
   'task.dueTomorrow': '明天到期',
   'task.createList': '根据此任务创建新列表',
@@ -150,15 +160,15 @@ const zh = {
   'detail.markSubtaskDone': '标记子任务为完成',
   'detail.markSubtaskUndone': '标记子任务为未完成',
   'detail.deleteSubtask': '删除子任务',
-  'detail.deleteSubtaskConfirmNamed': '删除子任务「{title}」？',
-  'detail.deleteSubtaskConfirm': '删除这个子任务？',
-  'detail.deleteTaskConfirm': '删除这项任务及其子任务？',
+  'detail.deleteSubtaskConfirmNamed': '「{title}」将被删除，无法撤销。',
+  'detail.deleteSubtaskConfirm': '这个子任务将被删除，无法撤销。',
+  'detail.deleteTaskConfirm': '这项任务及其子任务都会被删除，无法撤销。',
   'detail.addSubtask': '添加子任务',
   'detail.addSubtaskPlaceholder': '添加子任务，回车创建',
   'detail.dueDate': '截止日期',
   'detail.clearDueDate': '清除截止日期',
   'detail.list': '所属列表',
-  'detail.cascadeConfirm': '还有 {count} 个未完成的子任务，一并标记为完成？',
+  'detail.cascadeConfirm': '还有 {count} 个未完成的子任务。要把它们一起标记为完成吗？',
   'detail.createdAt': '创建于 {date}',
   'detail.completedAt': '完成于 {date}',
 
@@ -281,7 +291,7 @@ const zh = {
   'settings.reseedDone': '已加入 {count} 条',
   'settings.unpair': '解除配对',
   'settings.unpairConfirm':
-    '解除配对？本地数据会保留，之后仍可照常使用；重新配对后才能继续多端同步。',
+    '本地数据会保留，之后仍可照常使用；重新配对后才能继续多端同步。',
   'settings.reseedFootnote':
     '「重新上传本地数据」会把本地所有未删除的行重新排队推送，用于换到一台空服务器后补推。解除配对只清除本机的 token；任务数据仍保留在本地与中继上。',
 
@@ -401,10 +411,20 @@ const en: Record<MessageKey, string> = {
   'common.closeMenu': 'Close menu',
   'common.saved': 'Saved',
   'common.delete': 'Delete',
+  'common.cancel': 'Cancel',
   'common.listName': 'List name',
   'common.unknownList': 'Unknown list',
   'common.moveUp': 'Move up',
   'common.moveDown': 'Move down',
+
+  /* 应用内确认框 */
+  'confirm.deleteTitle': 'Delete task?',
+  'confirm.deleteSubtaskTitle': 'Delete subtask?',
+  'confirm.deleteListTitle': 'Delete list?',
+  'confirm.deleteGroupTitle': 'Delete group?',
+  'confirm.completeTitle': 'Complete parent task?',
+  'confirm.completeAll': 'Complete all',
+  'confirm.unpairTitle': 'Unpair?',
 
   /* 侧栏 / 导航 */
   'nav.myday': 'My Day',
@@ -424,7 +444,7 @@ const en: Record<MessageKey, string> = {
   /* 分组 */
   'group.rename': 'Rename group',
   'group.delete': 'Delete group',
-  'group.deleteConfirm': 'Delete group "{name}"? Its lists will move back to the top level.',
+  'group.deleteConfirm': '“{name}” will be deleted. Its lists will move back to the top level.',
   'group.empty': 'Drop lists here',
   'group.toggleCollapse': 'Collapse or expand group',
   'group.ungroup': 'Ungroup lists',
@@ -480,7 +500,7 @@ const en: Record<MessageKey, string> = {
   'list.missingTitle': 'List not found',
   'list.missingHint': 'It may have been deleted on another device.',
   'list.backToMyday': 'Back to My Day',
-  'list.deleteConfirm': 'Delete the list “{name}”? Its tasks will be hidden too.',
+  'list.deleteConfirm': '“{name}” and its tasks will be deleted. This cannot be undone.',
   'list.changeColor': 'Change list color',
   'list.delete': 'Delete list',
   'list.colorGroup': 'List colors',
@@ -512,7 +532,7 @@ const en: Record<MessageKey, string> = {
   'task.rename': 'Rename',
   'task.moveTo': 'Move task to…',
   'task.delete': 'Delete task',
-  'task.deleteConfirm': 'Delete the task “{title}”?',
+  'task.deleteConfirm': '“{title}” will be deleted. This cannot be undone.',
   'task.dueToday': 'Due today',
   'task.dueTomorrow': 'Due tomorrow',
   'task.createList': 'Create list from task',
@@ -530,16 +550,15 @@ const en: Record<MessageKey, string> = {
   'detail.markSubtaskDone': 'Mark subtask as done',
   'detail.markSubtaskUndone': 'Mark subtask as not done',
   'detail.deleteSubtask': 'Delete subtask',
-  'detail.deleteSubtaskConfirmNamed': 'Delete the subtask “{title}”?',
-  'detail.deleteSubtaskConfirm': 'Delete this subtask?',
-  'detail.deleteTaskConfirm': 'Delete this task and its subtasks?',
+  'detail.deleteSubtaskConfirmNamed': '“{title}” will be deleted. This cannot be undone.',
+  'detail.deleteSubtaskConfirm': 'This subtask will be deleted. This cannot be undone.',
+  'detail.deleteTaskConfirm': 'This task and its subtasks will be deleted. This cannot be undone.',
   'detail.addSubtask': 'Add a subtask',
   'detail.addSubtaskPlaceholder': 'Add a subtask, press Enter',
   'detail.dueDate': 'Due date',
   'detail.clearDueDate': 'Clear due date',
   'detail.list': 'List',
-  'detail.cascadeConfirm':
-    'There are still unfinished subtasks ({count}). Mark them done too?',
+  'detail.cascadeConfirm': 'There are still {count} unfinished subtasks. Mark them done too?',
   'detail.createdAt': 'Created {date}',
   'detail.completedAt': 'Completed {date}',
 
@@ -669,7 +688,7 @@ const en: Record<MessageKey, string> = {
   'settings.reseedDone': 'Queued {count}',
   'settings.unpair': 'Unpair',
   'settings.unpairConfirm':
-    'Unpair? Local data stays and the app keeps working; pair again to resume multi-device sync.',
+    'Local data stays and the app keeps working; pair again to resume multi-device sync.',
   'settings.reseedFootnote':
     'Re-upload queues every non-deleted local row for push, useful after switching to an empty relay. Unpair only clears the token on this device; task data stays both locally and on the relay.',
 

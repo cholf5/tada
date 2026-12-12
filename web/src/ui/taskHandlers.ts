@@ -1,6 +1,7 @@
 import type { TadaDb, TaskRow } from '../db/schema';
 import type { SubtaskSummary } from '../hooks/useSubtaskCounts';
 import type { AppActions } from '../state/actions';
+import { requestConfirm } from '../lib/confirm';
 import { t } from '../lib/i18n';
 import { confirmDelete } from '../lib/prefs';
 import { copyTaskMarkdown } from '../lib/taskMarkdown';
@@ -40,15 +41,21 @@ export function pendingSubtasks(
 
 /**
  * 有未完成子任务时先让用户确认再级联完成。
- * 取消（返回 false）时整次完成操作都不执行，父任务保持未完成。
+ * 取消（结算为 false）时整次完成操作都不执行，父任务保持未完成。
  */
-export function confirmPendingSubtasks(
+export async function confirmPendingSubtasks(
   task: Pick<TaskRow, 'done'>,
   summary: SubtaskSummary | undefined,
-): boolean {
+): Promise<boolean> {
   const remaining = pendingSubtasks(task, summary);
   if (remaining === 0) return true;
-  return window.confirm(t('detail.cascadeConfirm', { count: remaining }));
+  return requestConfirm({
+    title: t('confirm.completeTitle'),
+    message: t('detail.cascadeConfirm', { count: remaining }),
+    confirmLabel: t('confirm.completeAll'),
+    cancelLabel: t('common.cancel'),
+    tone: 'default',
+  });
 }
 
 export function makeTaskHandlers(
@@ -59,10 +66,13 @@ export function makeTaskHandlers(
 ): TaskHandlers {
   return {
     onToggle: (task) => {
-      if (!confirmPendingSubtasks(task, getSubtaskSummary?.(task.id))) return;
-      // 提示音在写库前响（勾选本身就是反馈）；转未完成不响
-      if (task.done === 0) playCompletionSound();
-      void actions.setTaskDone(task.id, task.done === 0);
+      void (async () => {
+        // 有未完成子任务时先确认，取消则整次完成操作都不执行
+        if (!(await confirmPendingSubtasks(task, getSubtaskSummary?.(task.id)))) return;
+        // 提示音在写库前响（勾选本身就是反馈）；转未完成不响
+        if (task.done === 0) playCompletionSound();
+        void actions.setTaskDone(task.id, task.done === 0);
+      })();
     },
     onOpen,
     onRename: (task, title) => {
@@ -74,9 +84,12 @@ export function makeTaskHandlers(
       void actions.moveTask(task.id, listId);
     },
     onDelete: (task) => {
-      if (confirmDelete(t('task.deleteConfirm', { title: task.title }))) {
-        void actions.deleteTask(task.id);
-      }
+      void confirmDelete(
+        t('task.deleteConfirm', { title: task.title }),
+        t('confirm.deleteTitle'),
+      ).then((confirmed) => {
+        if (confirmed) void actions.deleteTask(task.id);
+      });
     },
     onToggleStar: (task) => {
       // 子任务不出星标（跟随父任务）；按钮层已隐藏，这里防御性再拦一道

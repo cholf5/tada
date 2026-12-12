@@ -6,6 +6,7 @@ import { useAutoToday } from '../hooks/useAutoToday';
 import { useI18n } from '../hooks/useI18n';
 import { useLive } from '../hooks/useLive';
 import { usePrefs } from '../hooks/usePrefs';
+import { requestConfirm } from '../lib/confirm';
 import { formatLastSync } from '../lib/dates';
 import { setAutoToday } from '../lib/myday';
 import {
@@ -190,9 +191,16 @@ export function SettingsView({
   }, [saved]);
 
   const handleUnpair = () => {
-    if (window.confirm(t('settings.unpairConfirm'))) {
-      onUnpair();
-    }
+    void requestConfirm({
+      title: t('confirm.unpairTitle'),
+      message: t('settings.unpairConfirm'),
+      confirmLabel: t('settings.unpair'),
+      cancelLabel: t('common.cancel'),
+      tone: 'danger',
+      icon: 'close',
+    }).then((confirmed) => {
+      if (confirmed) onUnpair();
+    });
   };
 
   /** 手动兜底：把所有未删除的本地行重新排队上传（换到空服务器时用） */

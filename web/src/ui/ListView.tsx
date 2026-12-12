@@ -82,8 +82,13 @@ export function ListView({
   };
 
   const handleDeleteList = () => {
-    if (!confirmDelete(t('list.deleteConfirm', { name: list.name }))) return;
-    void actions.deleteList(list.id).then(() => onDeleted());
+    void confirmDelete(
+      t('list.deleteConfirm', { name: list.name }),
+      t('confirm.deleteListTitle'),
+    ).then((confirmed) => {
+      if (!confirmed) return;
+      void actions.deleteList(list.id).then(() => onDeleted());
+    });
   };
 
   const sortedDone = [...doneTasks].sort((a, b) =>

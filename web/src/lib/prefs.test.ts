@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getConfirmRequest, resolveConfirm } from './confirm';
 import {
   DEFAULT_PREFS,
   confirmDelete,
@@ -73,23 +74,30 @@ describe('setPrefs / getPrefs', () => {
 
 describe('confirmDelete', () => {
   afterEach(() => {
-    vi.unstubAllGlobals();
+    // 用例中途失败时也别把未结算的请求留给后面的测试
+    if (getConfirmRequest()) resolveConfirm(false);
     setPrefs({ confirmDelete: DEFAULT_PREFS.confirmDelete }, null);
   });
 
-  it('开关关闭时不弹框直接放行', () => {
+  it('开关关闭时不弹框直接放行', async () => {
     setPrefs({ confirmDelete: false }, null);
-    const spy = vi.fn();
-    vi.stubGlobal('window', { confirm: spy });
-    expect(confirmDelete('删除？')).toBe(true);
-    expect(spy).not.toHaveBeenCalled();
+    await expect(confirmDelete('删除？', '删除任务？')).resolves.toBe(true);
+    expect(getConfirmRequest()).toBeNull();
   });
 
-  it('开关开启时转给 window.confirm', () => {
+  it('开关开启时打开应用内确认框，并按用户选择结算', async () => {
     setPrefs({ confirmDelete: true }, null);
-    const spy = vi.fn(() => false);
-    vi.stubGlobal('window', { confirm: spy });
-    expect(confirmDelete('删除？')).toBe(false);
-    expect(spy).toHaveBeenCalledWith('删除？');
+    const answer = confirmDelete('「买牛奶」将被删除。', '删除任务？');
+
+    const request = getConfirmRequest();
+    expect(request).toMatchObject({
+      title: '删除任务？',
+      message: '「买牛奶」将被删除。',
+      tone: 'danger',
+    });
+
+    resolveConfirm(false);
+    await expect(answer).resolves.toBe(false);
+    expect(getConfirmRequest()).toBeNull();
   });
 });

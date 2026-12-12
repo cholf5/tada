@@ -13,6 +13,7 @@ import { useActions } from '../state/actions';
 import type { View } from '../state/view';
 import { AllView } from './AllView';
 import { CompletedView } from './CompletedView';
+import { ConfirmDialogHost } from './ConfirmDialog';
 import { EmptyState } from './EmptyState';
 import { ImportantView } from './ImportantView';
 import { ListView } from './ListView';
@@ -469,6 +470,9 @@ export function Workspace({
 
       {/* 打印节点在 .app 外：打印时整个应用骨架被隐藏，只剩这里 */}
       {printList ? <PrintList db={db} list={printList} /> : null}
+
+      {/* 应用内确认框：portal 到 body，所有视图 / 详情 / 设置共用一个 */}
+      <ConfirmDialogHost />
     </>
   );
 }

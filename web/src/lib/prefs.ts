@@ -8,6 +8,8 @@
  * 纯逻辑不碰 DOM，node 环境可直接测试（Storage 用参数注入）。
  */
 
+import { requestConfirm } from './confirm';
+
 const KEY = 'tada.prefs';
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -113,10 +115,13 @@ export function setPrefs(patch: Partial<Prefs>, storage: StorageLike | null = de
   for (const listener of listeners) listener();
 }
 
-/** 删除确认统一入口：开关关闭时不弹框直接放行。message 由调用方按当前语言拼好。 */
-export function confirmDelete(message: string): boolean {
+/**
+ * 删除确认统一入口：开关关闭时不弹框直接放行。
+ * message / title 由调用方按当前语言拼好；应用内确认框是异步的，所以返回 Promise。
+ */
+export async function confirmDelete(message: string, title: string): Promise<boolean> {
   if (!current.confirmDelete) return true;
-  return window.confirm(message);
+  return requestConfirm({ title, message, tone: 'danger' });
 }
 
 /** 事件时读右键菜单开关（非响应式）：关闭时让浏览器原生菜单接管。 */
