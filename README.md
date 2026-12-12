@@ -100,6 +100,7 @@ web/      @tada/web     React 19 PWA, Dexie + @dnd-kit
 | `npm run db:init:local` | Create tables in the local D1 (local development) |
 | `npm run pair` | Generate a one-time pairing code and print the command that writes it into D1 |
 | `npm run icons` | Regenerate the PWA icons from SVG |
+| `npm run release` | One-command release: checks, version, changelog, tag, push, GitHub Release |
 
 ## Deploy
 

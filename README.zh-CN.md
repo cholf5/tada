@@ -99,6 +99,7 @@ web/      @tada/web     React 19 PWA，Dexie + @dnd-kit
 | `npm run db:init:local` | 在本地 D1 建表（本地联调） |
 | `npm run pair` | 生成一次性配对码，并打印写入 D1 的命令 |
 | `npm run icons` | 从 SVG 重新生成 PWA 图标 |
+| `npm run release` | 一键发版：校验、版本号、CHANGELOG、tag、push、GitHub Release |
 
 ## 部署
 

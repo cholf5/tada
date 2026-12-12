@@ -76,6 +76,7 @@ npm run typecheck     # 三个 workspace 一起
 npm run test          # 协议、同步引擎、relay SQL 与 HTTP+SQL E2E
 npm run build         # 构建前端到 web/dist
 npm run icons         # 从 SVG 重新生成 PWA 图标（不要手改 PNG）
+npm run release       # 一键发版（详见 .claude/skills/tada-release/SKILL.md）
 npm run db:init       # 远端 D1 建表（需要账号，agent 不要执行）
 npm run db:init:local # 本地 D1 建表
 ```

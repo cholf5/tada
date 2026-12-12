@@ -8,7 +8,11 @@
     "url": "https://github.com/cholf5/tada.git"
   },
   "type": "module",
-  "workspaces": ["shared", "relay", "web"],
+  "workspaces": [
+    "shared",
+    "relay",
+    "web"
+  ],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
@@ -19,9 +23,11 @@
     "db:init": "npm run db:init -w @tada/relay",
     "db:init:local": "npm run db:init:local -w @tada/relay",
     "pair": "npm run pair -w @tada/relay",
-    "icons": "npm run icons -w @tada/web"
+    "icons": "npm run icons -w @tada/web",
+    "release": "node scripts/release.mjs"
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "version": "1.1.0"
 }
