@@ -34,6 +34,7 @@ process.chdir(repoRoot);
 
 const isWindows = process.platform === 'win32';
 const NPM = isWindows ? 'npm.cmd' : 'npm';
+const NPM_CLI = process.env.npm_execpath || '';
 const GH = isWindows ? 'gh.exe' : 'gh';
 const GIT = 'git';
 
@@ -164,7 +165,20 @@ function gitText(argv, options = {}) {
 }
 
 function npm(argv) {
-  return run(NPM, argv, { shell: isWindows });
+  // 通过 npm run 启动时拿到 npm-cli.js 的路径，直接用 node 跑，
+  // 避免 Windows 上 spawn .cmd 需要 shell: true（会触发弃用警告）。
+  if (NPM_CLI) {
+    return run(process.execPath, [NPM_CLI, ...argv]);
+  }
+  if (isWindows) {
+    return run(process.env.ComSpec || 'cmd.exe', [
+      '/d',
+      '/s',
+      '/c',
+      ['npm', ...argv].join(' '),
+    ]);
+  }
+  return run(NPM, argv);
 }
 
 function gh(argv, options = {}) {
